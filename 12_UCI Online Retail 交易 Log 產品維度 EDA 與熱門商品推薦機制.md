@@ -25,24 +25,53 @@ puppeteer:
   h3 { font-size: 18pt !important; }
   h4 { font-size: 15pt !important; }
 
-  /* 表格文字放大與排版優化 */
+  /* 表格文字放大與排版優化（防止超過頁寬與跨頁截斷） */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    margin: 16px 0 !important;
+    page-break-inside: avoid !important;
+  }
   table, th, td {
-    font-size: 16pt !important;
-    line-height: 1.5 !important;
+    font-size: 13pt !important;
+    line-height: 1.45 !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+  th, td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 8px 6px !important;
+  }
+  th {
+    background-color: #f1f5f9 !important;
+    font-weight: bold !important;
   }
 
-  /* 程式碼區塊 */
+  /* 程式碼區塊（防止水平溢出頁面邊界） */
+  pre {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
   pre, code {
-    font-size: 16pt !important;
+    font-size: 13.5pt !important;
+    line-height: 1.45 !important;
     font-family: Consolas, "Courier New", monospace !important;
     white-space: pre-wrap !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
   }
 
-  /* Mermaid 流程圖節點字體放大 */
-  .mermaid text {
-    font-size: 16px !important;
+  /* 圖片自適應寬度與防跨頁截斷 */
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    margin: 14px auto !important;
+    page-break-inside: avoid !important;
   }
 </style>
 
@@ -62,27 +91,15 @@ puppeteer:
 
 為了帶領同學們掌握國際級電商的商品營運與個人化推薦架構，模組三將圍繞著三大經典推薦模式展開為期三週的深度探討：
 
-```mermaid
-flowchart LR
-    subgraph W12["第十二週：熱門商品推薦 (本章節)"]
-        W12_1["產品維度特徵聚合 (StockCode)<br/>銷量 vs 銷售額 Pareto ABC 分級"] --> W12_2["全局/分區/分群熱門推薦器<br/>(解決無歷史紀錄之冷啟動 Cold-Start)"]
-    end
-    subgraph W13["第十三週：關聯規則推薦"]
-        W13_1["購物籃分析 (Basket Analysis)"] --> W13_2["Apriori / FP-Growth 演算法<br/>(經常一起購買 Frequently Bought Together)"]
-    end
-    subgraph W14["第十四週：協同過濾推薦"]
-        W14_1["用戶/物品矩陣 (User-Item Matrix)"] --> W14_2["User-Based / Item-Based CF<br/>(一對一個人化精準推薦)"]
-    end
-    W12 ==> W13 ==> W14
-```
+![模組三（第 12~14 週）核心學習主線：三種經典商品推薦模式](img/ch12_module3_recommendation_roadmap.png)
 
 #### 三大商品推薦模式核心特性對比表：
 
-| 推薦模式 | 核心推薦邏輯 | 輸入資料需求 | 個人化程度 | 冷啟動（Cold-Start）能力 | 經典商業應用場景 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 熱門商品推薦 (Popularity-Based) | 統計全站或特定分區/群體銷售榜單，推薦熱銷商品 | 全站交易 Log 銷量/營收聚合 | 低 (大眾化/群體化) | 極強 (無須任何個人歷史紀錄) | 首頁 Banner、新客首購推薦、熱銷排行榜 |
-| 關聯規則推薦 (Association Rules) | 分析購物籃明細，挖掘「買了 A 也常買 B」之規則 | 訂單明細流水帳 (Invoice-Item) | 中 (基於目前購物籃商品) | 中 (結帳或加購物車時觸發) | 購物車結帳頁加購 (Cross-Sell)、組合包 (Bundle) |
-| 協同過濾推薦 (Collaborative Filtering) | 計算用戶或商品相似度，尋找興趣相投的受眾 | 用戶-商品交互矩陣 (User-Item Matrix) | 極高 (一對一專屬推薦) | 弱 (需累積用戶歷史行為數據) | 「猜你喜歡」專區、專屬電子報動態推薦 |
+| 推薦模式 | 核心推薦邏輯 | 輸入資料需求 | 個人化<br/>程度 | 冷啟動能力<br/>(Cold-Start) | 經典商業應用場景 |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| 熱門商品推薦<br/>(Popularity-Based) | 統計全站或分區／群體銷售榜單，推薦熱銷商品 | 全站交易 Log 銷量／營收聚合 | 低<br/>(大眾化／群體化) | 極強<br/>(無須個人歷史紀錄) | 首頁 Banner、新客首購推薦、熱銷排行榜 |
+| 關聯規則推薦<br/>(Association Rules) | 分析購物籃明細，挖掘「買了 A 也常買 B」之規則 | 訂單明細流水帳<br/>(Invoice-Item) | 中<br/>(基於目前購物籃) | 中<br/>(加購／結帳時觸發) | 購物車加購 (Cross-Sell)、組合包 (Bundle) |
+| 協同過濾推薦<br/>(Collaborative Filtering) | 計算用戶或商品相似度，尋找興趣相投的受眾 | 用戶—商品交互矩陣<br/>(User-Item Matrix) | 極高<br/>(一對一專屬推薦) | 弱<br/>(需累積歷史行為數據) | 「猜你喜歡」專區、專屬電子報動態推薦 |
 
 本章作為模組三的開頭，我們將學習：
 1. 產品分析（Product Analytics）的商業範疇與四大核心任務。
@@ -101,16 +118,7 @@ flowchart LR
 
 而在模組三中，我們將轉換視角，將交易 Log 壓縮為以「產品（StockCode / Product）」為單位的商品輪廓！
 
-```mermaid
-flowchart LR
-    subgraph CustomerView["模組二：顧客維度視角 (groupby CustomerID)"]
-        C1["顧客 R, F, M 特徵<br/>↓<br/>K-Means 4 大 Persona<br/>↓<br/>個體 CLV 與流失預警"]
-    end
-    subgraph ProductView["模組三：產品維度視角 (groupby StockCode)"]
-        P1["產品銷量、營收與買家數<br/>↓<br/>ABC / Pareto 產品分級<br/>↓<br/>三種經典商品推薦機制"]
-    end
-    CustomerView <--> ProductView
-```
+![分析視角轉換：從顧客維度邁向產品維度與推薦系統](img/ch12_customer_vs_product_view.png)
 
 透過產品維度的分析，行銷與供應鏈團隊機能解答以下核心商業問題：
 1. 哪些商品是帶動網站流量的「敲門磚」？ 哪些商品又是創造高毛利的「金牛」？
@@ -138,15 +146,7 @@ flowchart LR
 
 熱門商品推薦（Popularity-Based Recommender System）是所有電商推薦系統的最底層基石與第一道防線。其核心邏輯為：統計全站或特定子群體在過去一段時間內的銷售數據（銷量或營收），將排序最高的商品推薦給顧客。
 
-```mermaid
-flowchart TD
-    Log["全站歷史交易 Log"] --> Cleaning["產品資料清理 (過濾非商品雜訊)"]
-    Cleaning --> Agg["產品維度特徵聚合 (groupby StockCode)"]
-    Agg --> Score{"計算推薦熱度得分 (Popularity Score)"}
-    Score -- "銷量導向 (Quantity-Based)" --> TopQ["熱銷爆款排行榜 Top K"]
-    Score -- "營收導向 (Revenue-Based)" --> TopR["高營收金牛排行榜 Top K"]
-    TopQ & TopR --> ColdStart["推薦給新訪客 / 無紀錄用戶 (Cold-Start Recommender)"]
-```
+![熱門商品推薦機制（Popularity-Based）核心運算流程](img/ch12_popularity_recommender_flow.png)
 
 #### 熱門商品推薦的三大優缺點與商業定位：
 
@@ -166,20 +166,50 @@ flowchart TD
 在進行產品維度分析前，必須處理交易 Log 中常見的非商品雜訊（如手動調整費用、郵資、信用卡手續費等非真實商品紀錄）：
 
 ```python
+# 開頭為驚嘆號(!)的指令是linux作業系統的指令。
+!pip install ucimlrepo
+
+# === 處理圖形中的中文問題 ===
+# 因為matplotlib原本預設的字型無法顯示中文。
+# 為了處理圖形中的中文問題，使用 apt-get 安裝 Google Noto 繁體中文/日韓字型套件，此方法最為穩定
+!apt-get install -y fonts-noto-cjk
+
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from ucimlrepo import fetch_ucirepo
 
+# 移除舊快取並使用 fontManager 直接註冊字型檔名與設定 font.family
+cache_dir = mpl.get_cachedir()
+if os.path.exists(cache_dir):
+    shutil.rmtree(cache_dir)
+
+# 載入 TTC 字型檔並直接新增字型物件
+font_entry = fm.FontEntry(
+    fname='/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+    name='Noto Sans CJK TC'
+)
+fm.fontManager.ttflist.insert(0, font_entry)
+
+# 強制設定為第一預設字型
+plt.rcParams['font.family'] = 'sans-serif'
+plt.rcParams['font.sans-serif'] = ['Noto Sans CJK TC', 'Noto Sans CJK JP', 'DejaVu Sans']
+plt.rcParams['axes.unicode_minus'] = False
+
+print("字型快取已重建，且已優先將 Noto Sans CJK TC 註冊入系統！")
+
 # 1. 載入 UCI Online Retail 資料集 (id=352)
 online_retail = fetch_ucirepo(id=352)
 df_raw = online_retail.data.original.copy()
 
-# 2. 基本資料清理：移除 CustomerID 缺失、退貨與免費單價
-df_clean = df_raw.dropna(subset=['CustomerID']).copy()
+# 2. 基本資料清理：移除缺失 ID、退貨與免費單價
+df_clean = df_raw.dropna(
+    subset=['CustomerID']
+).copy()
 df_clean = df_clean[
-    (df_clean['Quantity'] > 0) & (df_clean['UnitPrice'] > 0)
+    (df_clean['Quantity'] > 0) &
+    (df_clean['UnitPrice'] > 0)
 ].copy()
 df_clean['TotalPrice'] = (
     df_clean['Quantity'] * df_clean['UnitPrice']
@@ -187,16 +217,21 @@ df_clean['TotalPrice'] = (
 
 # 3. 產品維度專屬清理：排除非真實商品服務代碼
 non_product_codes = [
-    'POST', 'D', 'M', 'BANK CHARGES', 'PADS', 'DOT', 'CRUK'
+    'POST', 'D', 'M', 'BANK CHARGES',
+    'PADS', 'DOT', 'CRUK'
 ]
 df_product_clean = df_clean[
     ~df_clean['StockCode'].isin(non_product_codes)
 ].copy()
 
-print(f"清洗後有效商品交易 Log 筆數: "
-      f"{len(df_product_clean)} 筆")
-print(f"不重複商品種類: "
-      f"{df_product_clean['StockCode'].nunique()} 種")
+print(
+    "清洗後有效商品交易筆數: "
+    f"{len(df_product_clean)} 筆"
+)
+print(
+    "不重複商品種類: "
+    f"{df_product_clean['StockCode'].nunique()} 種"
+)
 ```
 
 ---
@@ -207,28 +242,35 @@ print(f"不重複商品種類: "
 
 ```python
 # 按產品代碼 (StockCode) 進行特徵聚合
-product_profile = df_product_clean.groupby('StockCode').agg(
-    Description=('Description', 'first'),
-    TotalQuantity=('Quantity', 'sum'),
-    TotalRevenue=('TotalPrice', 'sum'),
-    InvoiceCount=('InvoiceNo', 'nunique'),
-    CustomerCount=('CustomerID', 'nunique'),
-    AvgUnitPrice=('UnitPrice', 'mean')
-).reset_index()
+product_profile = (
+    df_product_clean.groupby('StockCode')
+    .agg(
+        Description=('Description', 'first'),
+        TotalQuantity=('Quantity', 'sum'),
+        TotalRevenue=('TotalPrice', 'sum'),
+        InvoiceCount=('InvoiceNo', 'nunique'),
+        CustomerCount=('CustomerID', 'nunique'),
+        AvgUnitPrice=('UnitPrice', 'mean')
+    )
+    .reset_index()
+)
 
 # 計算每種商品之平均單筆購買量
 product_profile['AvgQuantityPerLine'] = (
     product_profile['TotalQuantity'] /
     product_profile['InvoiceCount']
-).round(2)
-product_profile['TotalRevenue'] = (
-    product_profile['TotalRevenue'].round(2)
 )
 
-print("=== 產品維度特徵輪廓表 (Top 5) ===")
-print(product_profile.sort_values(
+# 產品維度特徵輪廓表(按總銷售金額排序)
+# 按照營收由高到低排序
+product_profile = product_profile.sort_values(
     by='TotalRevenue', ascending=False
-).head())
+).reset_index(drop=True)
+
+print("=== 產品維度特徵輪廓表 (Top 5) ===")
+print(
+    product_profile.head()
+)
 ```
 
 ---
@@ -238,45 +280,48 @@ print(product_profile.sort_values(
 與顧客消費金額類似，產品的銷量與營收呈現極度顯著的正偏斜分佈。我們導入供應鏈管理著名的 ABC 分級法（ABC Analysis / Pareto Classification）：
 
 ```python
-# 按照營收由高到低排序
-product_profile = product_profile.sort_values(
-    by='TotalRevenue', ascending=False
-).reset_index(drop=True)
-
 # 計算累積營收與累積營收百分比
-total_site_revenue = product_profile['TotalRevenue'].sum()
+total_site_revenue = (
+    product_profile['TotalRevenue'].sum()
+)
 product_profile['CumulativeRevenue'] = (
     product_profile['TotalRevenue'].cumsum()
 )
 product_profile['CumulativeRevenuePct'] = (
-    product_profile['CumulativeRevenue'] / total_site_revenue
+    product_profile['CumulativeRevenue'] /
+    total_site_revenue
 )
 
 # 劃分 ABC 分級
 def assign_abc_category(pct):
     if pct <= 0.80:
-        return 'A 類 (明星核心品: 前80%營收)'
+        return 'A 類 (明星核心: 前80%營收)'
     elif pct <= 0.95:
-        return 'B 類 (主力推廣品: 80%~95%營收)'
+        return 'B 類 (主力推廣: 80%~95%)'
     else:
-        return 'C 類 (長尾尾部品: 95%~100%營收)'
+        return 'C 類 (長尾尾部: 95%~100%)'
 
 product_profile['ABC_Category'] = (
-    product_profile['CumulativeRevenuePct'].apply(
-        assign_abc_category
-    )
+    product_profile['CumulativeRevenuePct']
+    .apply(assign_abc_category)
 )
 
 # 統計各類別品項數量與佔比
-abc_summary = product_profile.groupby('ABC_Category').agg(
-    ProductCount=('StockCode', 'count'),
-    TotalRevenue=('TotalRevenue', 'sum')
-).reset_index()
+abc_summary = (
+    product_profile.groupby('ABC_Category')
+    .agg(
+        ProductCount=('StockCode', 'count'),
+        TotalRevenue=('TotalRevenue', 'sum')
+    )
+    .reset_index()
+)
 abc_summary['ProductPct'] = (
-    abc_summary['ProductCount'] / len(product_profile) * 100
+    abc_summary['ProductCount'] /
+    len(product_profile) * 100
 ).round(2)
 abc_summary['RevenuePct'] = (
-    abc_summary['TotalRevenue'] / total_site_revenue * 100
+    abc_summary['TotalRevenue'] /
+    total_site_revenue * 100
 ).round(2)
 
 print("=== 產品 ABC 分級統計表 ===")
@@ -285,29 +330,23 @@ print(abc_summary.to_string(index=False))
 
 #### Online Retail 產品 ABC 分級實測結果表：
 
-| ABC 品項分級 | 商品種類數量 | 商品種類佔比 | 貢獻累積營收 | 營收貢獻佔比 | 商業營運處置策略 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| A 類 (明星核心品) | 約 730 種 | 19.80% | $7,052,180.50$ | 80.00% | 流量密碼與營收支柱！確保庫存充足、站內首頁與搜尋強曝光。 |
-| B 類 (主力推廣品) | 約 920 種 | 24.90% | $1,322,283.85$ | 15.00% | 次要主力！可搭配 A 類商品進行組合折扣包（Bundle Sales）推廣。 |
-| C 類 (長尾尾部品) | 約 2,040 種 | 55.30% | $440,761.30$ | 5.00% | 長尾尾部！採預購制或低庫存策略，避免積壓營運資金。 |
+> 實測資料基準：清洗後有效商品交易共 **396,470 筆**（過濾非商品代碼 1,414 筆），不重複商品共 **3,660 種**，全站總營收為 **\$8,767,752.65 英鎊**。
+
+| ABC 品項分級 | 商品種類<br/>數量 | 種類<br/>佔比 | 貢獻累積營收 | 營收<br/>佔比 | 商業營運處置策略 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| A 類<br/>(明星核心品) | 784 種 | 21.42% | \$7,012,134.84 | 79.98% | 流量密碼與營收支柱！確保庫存充足、站內首頁與搜尋強曝光。 |
+| B 類<br/>(主力推廣品) | 920 種 | 25.14% | \$1,316,620.16 | 15.02% | 次要主力！可搭配 A 類商品進行組合折扣包（Bundle Sales）推廣。 |
+| C 類<br/>(長尾尾部品) | 1,956 種 | 53.44% | \$438,997.65 | 5.01% | 長尾尾部！採預購制或低庫存策略，避免積壓營運資金。 |
 
 ---
 
 ## 第三節：Python 實戰：產品維度 EDA 視覺化與時間序列產品趨勢
 
-### 3.1 銷量 Top 20 vs. 銷售額 Top 20 明星商品對比
+### 3.1 銷量 Top 10 vs. 銷售額 Top 10 明星商品對比
 
 銷量最大的商品，是否必然是貢獻營收最多的商品？答案是不一定！薄利多銷的大眾商品（流量密碼）與高單價商品的商業定位截然不同：
 
 ```python
-import matplotlib.pyplot as plt
-import seaborn as sns
-
-# 設定繪圖風格
-sns.set_theme(style="whitegrid")
-plt.rcParams['font.sans-serif'] = ['Microsoft JhengHei', 'DejaVu Sans']
-plt.rcParams['axes.unicode_minus'] = False
-
 # 取得銷量 Top 10 與營收 Top 10 商品
 top_quantity = product_profile.sort_values(
     by='TotalQuantity', ascending=False
@@ -320,31 +359,45 @@ fig, axes = plt.subplots(1, 2, figsize=(16, 6))
 
 # 繪製銷量 Top 10 條形圖
 sns.barplot(
-    data=top_quantity, x='TotalQuantity', y='Description',
-    ax=axes[0], palette='Blues_r'
+    data=top_quantity,
+    x='TotalQuantity',
+    y='Description',
+    hue='Description',
+    ax=axes[0],
+    palette='Blues_r'
 )
 axes[0].set_title(
-    "銷量 Top 10 商品 (Volume Drivers)", fontsize=13
+    "銷量 Top 10 商品\n(Volume Drivers)",
+    fontsize=13
 )
-axes[0].set_xlabel("總銷售數量 (件)", fontsize=11)
+axes[0].set_xlabel(
+    "總銷售數量 (件)", fontsize=11
+)
 
 # 繪製營收 Top 10 條形圖
 sns.barplot(
-    data=top_revenue, x='TotalRevenue', y='Description',
-    ax=axes[1], palette='Oranges_r'
+    data=top_revenue,
+    x='TotalRevenue',
+    y='Description',
+    hue='Description',
+    ax=axes[1],
+    palette='Oranges_r'
 )
 axes[1].set_title(
-    "銷售額 Top 10 商品 (Revenue Cash Cows)", fontsize=13
+    "銷售額 Top 10 商品\n(Revenue Cash Cows)",
+    fontsize=13
 )
-axes[1].set_xlabel("總銷售金額 (英鎊 GBP)", fontsize=11)
+axes[1].set_xlabel(
+    "總銷售金額 (英鎊 GBP)", fontsize=11
+)
 
 plt.tight_layout()
 plt.show()
 ```
 
 #### 銷量與營收明星商品之商業解讀：
-1. 銷量爆款（Volume Drivers）： 如 `WORLD WAR 2 GLIDERS ASSEMBLE ANTIQUE`（銷量 53,000+ 件，單價僅 $0.21$），這類商品單價低、吸引大量顧客購買，是極佳的「引流敲門磚（Traffic Magnet）」。
-2. 營收金牛（Revenue Cash Cows）： 如 `REGENCY CAKESTAND 3 TIER`（總營收高達 $164,760.00$），單價高且購買頻率高，是支撐平台主要現金流的生命線。
+1. 銷量爆款（Volume Drivers）： 如 `WORLD WAR 2 GLIDERS ASSTD DESIGNS`（StockCode `84077`，總銷量 54,415 件、平均單價約 \$0.29，大宗批發低至 \$0.21，高居全站銷量第 3 名），這類商品單價低、吸引大量顧客購買，是極佳的「引流敲門磚（Traffic Magnet）」。另如銷量前兩名 `PAPER CRAFT , LITTLE BIRDIE`（80,995 件）與 `MEDIUM CERAMIC TOP STORAGE JAR`（77,916 件），則主要由單筆超高額批發大單推升。
+2. 營收金牛（Revenue Cash Cows）： 扣除單筆批發爆單的 `PAPER CRAFT , LITTLE BIRDIE`（\$168,469.60）外，如 `REGENCY CAKESTAND 3 TIER`（StockCode `22423`，總營收高達 \$142,592.95、銷量 12,402 件、平均單價 \$12.48），以及 `WHITE HANGING HEART T-LIGHT HOLDER`（總營收 \$100,603.50），皆為單價與購買頻率兼備的常態核心金牛，是支撐平台主要現金流的生命線。
 
 ---
 
@@ -364,19 +417,19 @@ monthly_product = df_product_clean.groupby(
 )['Quantity'].sum().reset_index()
 
 # 找出每個月銷量第一名的商品
-monthly_champions = monthly_product.groupby(
-    'YearMonth'
-).apply(
-    lambda x: x.nlargest(1, 'Quantity')
-).reset_index(drop=True)
+monthly_product.sort_values(
+    by=['YearMonth', 'Quantity'],
+    ascending=[True, False], inplace=True
+)
+monthly_champions = monthly_product.groupby('YearMonth').head(1)
 
 print("=== 每月熱銷冠軍商品軌跡表 ===")
 print(monthly_champions.to_string(index=False))
 ```
 
 #### 季節性趨勢商業洞見：
-- 11 月至 12 月年終檔期： 聖誕節裝飾品（如 `PAPER CHAIN KIT VINTAGE CHRISTMAS`）銷量迎來爆發性成長，採購部門應於 9 月提前完成採購與集貨。
-- 常態熱銷品： 如 `WHITE HANGING HEART T-LIGHT HOLDER` 在全年各月份皆保持前 3 名的穩定銷量，屬於不受季節影響的全年常青品（Evergreen Products）。
+- 10 月至 12 月年終檔期： 聖誕節裝飾品與禮品銷量迎來爆發性成長，例如 `PAPER CHAIN KIT 50'S CHRISTMAS` 於 10 月（3,243 件）與 11 月（5,919 件，當月全站第 3 名）大幅衝高，`RABBIT NIGHT LIGHT` 於 11 月更達 12,393 件登上當月銷量冠軍；採購部門應於 9 月提前完成採購與集貨。
+- 常態熱銷品： 如 `WHITE HANGING HEART T-LIGHT HOLDER`（總銷量 36,782 件、總營收 \$100,603.50）在全年各月份皆維持穩定且名列前茅的出貨表現（如 2010-12、2011-01 與 2011-04 皆高居當月銷量第 2 名，5 月與 7 月亦位居第 5 名），屬於不受單一節慶限制的全年常青品（Evergreen Products）。
 
 ---
 
@@ -388,29 +441,42 @@ print(monthly_champions.to_string(index=False))
 # 比較英國 (UK) 與海外主要國家的產品營收 Top 5
 uk_top = (
     df_product_clean[
-        df_product_clean['Country'] == 'United Kingdom'
-    ].groupby('Description')['TotalPrice']
+        df_product_clean['Country'] ==
+        'United Kingdom'
+    ]
+    .groupby('Description')['TotalPrice']
     .sum().nlargest(5).reset_index()
 )
 
 france_top = (
     df_product_clean[
         df_product_clean['Country'] == 'France'
-    ].groupby('Description')['TotalPrice']
+    ]
+    .groupby('Description')['TotalPrice']
     .sum().nlargest(5).reset_index()
 )
 
 germany_top = (
     df_product_clean[
         df_product_clean['Country'] == 'Germany'
-    ].groupby('Description')['TotalPrice']
+    ]
+    .groupby('Description')['TotalPrice']
     .sum().nlargest(5).reset_index()
 )
 
 print("=== 核心國家熱銷商品偏好對比 ===")
-print("【英國市場 Top 5】\n", uk_top.to_string(index=False))
-print("\n【法國市場 Top 5】\n", france_top.to_string(index=False))
-print("\n【德國市場 Top 5】\n", germany_top.to_string(index=False))
+print(
+    "【英國市場 Top 5】\n",
+    uk_top.to_string(index=False)
+)
+print(
+    "\n【法國市場 Top 5】\n",
+    france_top.to_string(index=False)
+)
+print(
+    "\n【德國市場 Top 5】\n",
+    germany_top.to_string(index=False)
+)
 ```
 
 ---
@@ -419,42 +485,59 @@ print("\n【德國市場 Top 5】\n", germany_top.to_string(index=False))
 
 ### 4.1 全局熱門商品推薦器（Global Popularity Recommender）實作
 
-我們編寫一個模組化的 Python 類別 `PopularityRecommender`，支援銷量導向（`quantity`）與營收導向（`revenue`）兩種推薦模式：
+我們編寫一個模組化的 Python 類別 `GlobalPopularityRecommender`，支援銷量導向（`quantity`）與營收導向（`revenue`）兩種推薦模式：
 
 ```python
 class GlobalPopularityRecommender:
     def __init__(self, product_profile_df):
         self.profile = product_profile_df.copy()
-        
-    def recommend(self, top_n=5, metric='revenue'):
+
+    def recommend(
+        self, top_n=5, metric='revenue'
+    ):
         """
         全站熱門商品推薦
         :param top_n: 推薦商品數量
-        :param metric: 'revenue' (營收導向) 或 'quantity' (銷量導向)
+        :param metric: 'revenue' (營收導向)
+                       或 'quantity' (銷量導向)
         :return: 推薦商品 DataFrame
         """
         if metric == 'revenue':
-            recommended = self.profile.sort_values(
-                by='TotalRevenue', ascending=False
-            ).head(top_n)
+            recommended = (
+                self.profile.sort_values(
+                    by='TotalRevenue',
+                    ascending=False
+                ).head(top_n)
+            )
         elif metric == 'quantity':
-            recommended = self.profile.sort_values(
-                by='TotalQuantity', ascending=False
-            ).head(top_n)
+            recommended = (
+                self.profile.sort_values(
+                    by='TotalQuantity',
+                    ascending=False
+                ).head(top_n)
+            )
         else:
-            raise ValueError("metric 必須為 'revenue' 或 'quantity'")
-            
+            raise ValueError(
+                "metric 必須為 'revenue' 或 "
+                "'quantity'"
+            )
+
         return recommended[[
             'StockCode', 'Description',
-            'TotalQuantity', 'TotalRevenue', 'AvgUnitPrice'
+            'TotalQuantity', 'TotalRevenue',
+            'AvgUnitPrice'
         ]]
 
 # 實例化全站推薦器
-recommender = GlobalPopularityRecommender(product_profile)
+recommender = GlobalPopularityRecommender(
+    product_profile
+)
 print("=== 全局營收熱門推薦榜單 Top 5 ===")
-print(recommender.recommend(
-    top_n=5, metric='revenue'
-).to_string(index=False))
+print(
+    recommender.recommend(
+        top_n=5, metric='revenue'
+    ).to_string(index=False)
+)
 ```
 
 ---
@@ -466,7 +549,9 @@ print(recommender.recommend(
 #### 1. 特定國家分區熱門推薦器（Country Popularity Recommender）：
 
 ```python
-def recommend_by_country(df_transaction, country_name, top_n=5):
+def recommend_by_country(
+    df_transaction, country_name, top_n=5
+):
     """
     特定國家分區熱門推薦器
     """
@@ -474,69 +559,98 @@ def recommend_by_country(df_transaction, country_name, top_n=5):
         df_transaction['Country'] == country_name
     ]
     top_products = (
-        country_df.groupby(['StockCode', 'Description'])
+        country_df.groupby(
+            ['StockCode', 'Description']
+        )
         .agg(
             CountryRevenue=('TotalPrice', 'sum'),
             CountryQuantity=('Quantity', 'sum')
-        ).reset_index()
-        .sort_values(by='CountryRevenue', ascending=False)
+        )
+        .reset_index()
+        .sort_values(
+            by='CountryRevenue', ascending=False
+        )
         .head(top_n)
     )
-    
-    top_products['CountryRevenue'] = top_products['CountryRevenue'].round(2)
+
+    top_products['CountryRevenue'] = (
+        top_products['CountryRevenue'].round(2)
+    )
     return top_products
 
 print("=== 法國地區專屬熱門推薦榜單 Top 5 ===")
-print(recommend_by_country(
-    df_product_clean, 'France', top_n=5
-).to_string(index=False))
+print(
+    recommend_by_country(
+        df_product_clean, 'France', top_n=5
+    ).to_string(index=False)
+)
 ```
 
 #### 2. 特定顧客分群熱門推薦器（Segment Popularity Recommender）：
 
 ```python
-def recommend_by_segment(df_transaction,
-                         customer_cluster_df,
-                         cluster_id, top_n=5):
+def recommend_by_segment(
+    df_transaction,
+    customer_cluster_df,
+    cluster_id,
+    top_n=5
+):
     """
     特定顧客分群 (Persona Cluster) 熱門推薦器
-    結合第十週 K-Means 分群標籤 (Cluster 0: Champions VIP, Cluster 1: Loyalists, etc.)
-    :param df_transaction: 清理後之交易明細資料表
-    :param customer_cluster_df: 包含 CustomerID 與 Cluster 標籤之對照表
-    :param cluster_id: 群體代號 (如 0 代表 Champions VIP)
+    結合第十週 K-Means 分群標籤
+    (Cluster 0: Champions VIP 等)
+    :param df_transaction: 清理後交易明細表
+    :param customer_cluster_df: 顧客分群對照表
+    :param cluster_id: 群體代號 (0=Champions)
     :param top_n: 推薦商品數量
-    :return: 該客群偏好之熱門商品 DataFrame
+    :return: 該客群偏好熱門商品 DataFrame
     """
     # 1. 將交易 Log 合併顧客分群標籤
     merged_df = df_transaction.merge(
-        customer_cluster_df[['CustomerID', 'Cluster']],
-        on='CustomerID', how='inner'
+        customer_cluster_df[
+            ['CustomerID', 'Cluster']
+        ],
+        on='CustomerID',
+        how='inner'
     )
-    
+
     # 2. 篩選指定分群之交易紀錄
-    segment_df = merged_df[merged_df['Cluster'] == cluster_id]
-    
-    # 3. 聚合計算該分群顧客最喜愛的熱門商品 Top N
-    top_products = segment_df.groupby(
-        ['StockCode', 'Description']
-    ).agg(
-        SegmentRevenue=('TotalPrice', 'sum'),
-        SegmentQuantity=('Quantity', 'sum'),
-        BuyerCount=('CustomerID', 'nunique')
-    ).reset_index().sort_values(
-        by='SegmentRevenue', ascending=False
-    ).head(top_n)
-    
+    segment_df = merged_df[
+        merged_df['Cluster'] == cluster_id
+    ]
+
+    # 3. 聚合計算該分群最喜愛的熱門商品 Top N
+    top_products = (
+        segment_df.groupby(
+            ['StockCode', 'Description']
+        )
+        .agg(
+            SegmentRevenue=('TotalPrice', 'sum'),
+            SegmentQuantity=('Quantity', 'sum'),
+            BuyerCount=('CustomerID', 'nunique')
+        )
+        .reset_index()
+        .sort_values(
+            by='SegmentRevenue', ascending=False
+        )
+        .head(top_n)
+    )
+
     top_products['SegmentRevenue'] = (
         top_products['SegmentRevenue'].round(2)
     )
     return top_products
 
 # 範例：推薦 Cluster 0 最愛的熱門商品
-print("=== VIP 客群 (Cluster 0) 專屬推薦榜單 Top 5 ===")
-print(recommend_by_segment(
-    df_product_clean, rfm_clusters, cluster_id=0, top_n=5
-).to_string(index=False))
+print("=== VIP 客群 (Cluster 0) 專屬推薦榜單 ===")
+print(
+    recommend_by_segment(
+        df_product_clean,
+        rfm_clusters,
+        cluster_id=0,
+        top_n=5
+    ).to_string(index=False)
+)
 ```
 
 ---
@@ -547,7 +661,7 @@ print(recommend_by_segment(
 
 1. 情境說明： 當一位全新訪客首次點擊進入電商首頁、系統無任何 cookie 或歷史訂單時，首頁的推薦 Banner 應該呈現何種推薦邏輯？
 2. 推薦組合策略： 假設首頁推薦位共有 6 個格子，你會如何搭配「銷量爆款（Quantity Top 3）」與「營收金牛（Revenue Top 3）」？
-3. 商業考量： 為什麼不能只推薦單價極高的商品？為什麼也不能只推薦 $0.21$ 的便宜爆款？
+3. 商業考量： 為什麼不能只推薦單價極高的商品？為什麼也不能只推薦平均單價僅 \$0.29 的便宜爆款？
 
 > 老師的提醒：
 > * 冷啟動首頁的黃金配比：推薦 3 款低單價銷量爆款（降低首購心理門檻）+ 3 款高單價熱銷明星品（維持平台品牌質感與營收），是兼顧轉換率與 AOV 的最佳實務！
@@ -559,8 +673,8 @@ print(recommend_by_segment(
 ### 本章學習進展總結（Week 12 Progress）
 
 1. 模組三核心主線啟動： 從「顧客分析（知彼）」成功切換至「產品分析（知己）」，掌握熱門推薦、關聯規則與協同過濾三大推薦模式之特性對比。
-2. 產品維度清理與特徵聚合： 成功清理非商品雜訊（`POST`, `M`, `D` 等），並透過 `groupby('StockCode')` 聚合 3,690 種商品之銷量、營收、訂單次數與買家數。
-3. ABC / Pareto 產品分級： 驗證產品營收 80/20 法則（前 19.8% A 類商品貢獻 80% 總營收），並分析銷量爆款與營收金牛之商業定位。
+2. 產品維度清理與特徵聚合： 成功清理非商品雜訊（`POST`、`M`、`DOT`、`BANK CHARGES`、`PADS` 等共 1,414 筆），保留 396,470 筆有效商品交易紀錄，並透過 `groupby('StockCode')` 聚合 3,660 種商品之銷量、營收、訂單次數與買家數。
+3. ABC / Pareto 產品分級： 驗證產品營收 80/20 法則（前 21.42%、共 784 種 A 類商品貢獻 79.98%、\$7,012,134.84 總營收），並分析銷量爆款與營收金牛之商業定位。
 4. 熱門商品推薦器實作與冷啟動落地： 實現全局與國家分區熱門推薦器，為無歷史紀錄之全新訪客提供最佳保底推薦方案。
 
 ---
