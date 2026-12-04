@@ -17,6 +17,8 @@ puppeteer:
     font-size: 16pt !important;
     line-height: 1.7 !important;
     font-family: "Microsoft JhengHei", "PingFang TC", "Helvetica Neue", sans-serif;
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
   }
 
   /* 階層標題微調 */
@@ -25,24 +27,60 @@ puppeteer:
   h3 { font-size: 18pt !important; }
   h4 { font-size: 15pt !important; }
 
-  /* 表格文字放大與排版優化 */
+  /* 表格文字放大與排版優化（防止超過頁寬與跨頁截斷） */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    margin: 16px 0 !important;
+    page-break-inside: avoid !important;
+  }
   table, th, td {
-    font-size: 16pt !important;
-    line-height: 1.5 !important;
+    font-size: 13pt !important;
+    line-height: 1.45 !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+  th, td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 8px 6px !important;
+  }
+  th {
+    background-color: #f1f5f9 !important;
+    font-weight: bold !important;
   }
 
-  /* 程式碼區塊 */
+  /* 程式碼區塊（防止水平溢出頁面邊界） */
+  pre {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
   pre, code {
-    font-size: 16pt !important;
+    font-size: 13.5pt !important;
+    line-height: 1.45 !important;
     font-family: Consolas, "Courier New", monospace !important;
     white-space: pre-wrap !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
   }
 
-  /* Mermaid 流程圖節點字體放大 */
-  .mermaid text {
-    font-size: 16px !important;
+  /* 圖片自適應寬度與防跨頁截斷 */
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    margin: 14px auto !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* 數學公式防超出頁寬 */
+  .katex-display {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    font-size: 0.95em !important;
   }
 </style>
 
@@ -60,20 +98,7 @@ puppeteer:
 
 到了第十三週，我們將從「單一商品的統計」邁向「商品之間的相依關係（Product Co-Occurrence）」，正式進入模組三的第二大經典推薦模式——「購物籃分析（Market Basket Analysis, MBA）與關聯規則挖掘（Association Rule Mining）」！
 
-```mermaid
-flowchart LR
-    subgraph W12["第十二週：熱門商品推薦 (已完成)"]
-        W12_1["產品維度特徵聚合 (StockCode)<br/>銷量 vs 營收 Pareto ABC 分級"] --> W12_2["熱門商品推薦器<br/>(解決冷啟動 Cold-Start)"]
-    end
-    subgraph W13["第十三週：關聯規則推薦 (本章節)"]
-        W13_1["購物籃轉換 (Invoice-Item Matrix)"] --> W13_2["Apriori / FP-Growth 演算法<br/>(Support, Confidence, Lift 提升度)"]
-        W13_2 --> W13_3["經常一起購買 (Frequently Bought Together)<br/>與交叉銷售 (Cross-Selling) 組合包"]
-    end
-    subgraph W14["第十四週：協同過濾推薦 (預告)"]
-        W14_1["用戶-商品交互矩陣 (User-Item Matrix)"] --> W14_2["User-Based / Item-Based CF<br/>(一對一個人化精準推薦)"]
-    end
-    W12 ==> W13 ==> W14
-```
+![模組三（第 12~14 週）學習進程：邁向購物籃關聯規則搭售](img/ch13_module3_week13_roadmap.png)
 
 本章將帶領同學們解構電商零售領域最著名的「啤酒與尿布（Beer and Diapers）」背後的數據真相，學習如何從真實的 UCI Online Retail 交易 Log 中建立購物籃二元矩陣，運用 Apriori 與 FP-Growth 演算法計算支持度（Support）、置信度（Confidence）與提升度（Lift），並編寫「經常一起購買（Frequently Bought Together）」推薦器，實現購物車結帳頁面的交叉銷售（Cross-Selling）與組合包（Bundle Sales）搭售策略。
 
@@ -97,21 +122,16 @@ flowchart LR
 在 UCI Online Retail 資料集中，當一位顧客在一次下單結帳（如訂單編號 `InvoiceNo: 536365`）中購買了多樣商品時：
 - 前項 A（Antecedent A / 條件前項）： 代表顧客目前已加入購物車或觸發推薦的「誘因/前置商品」。例如：`GREEN REGENCY TEACUP AND SAUCER`（綠色英式古典茶杯組）。
 - 後項 B（Consequent B / 結果後項）： 代表系統預測顧客高度傾向會順手加購的「目標/推薦商品」。例如：`PINK REGENCY TEACUP AND SAUCER`（粉色英式古典茶杯組）。
-- 關聯規則算式（$\text{前項 } A \implies \text{後項 } B$）：
-  $$\text{GREEN REGENCY TEACUP AND SAUCER} \implies \text{PINK REGENCY TEACUP AND SAUCER}$$
+- 關聯規則算式（$\text{前項 } A \Rightarrow \text{後項 } B$）：
+  $$
+  \begin{aligned}
+  &\text{GREEN REGENCY TEACUP AND SAUCER} \\
+  &\implies \text{PINK REGENCY TEACUP AND SAUCER}
+  \end{aligned}
+  $$
   商業白話解釋：「若顧客在購物車中加入了綠色古典茶杯組（前項 A），則他極高機率也會在同筆訂單中加購粉色古典茶杯組（後項 B）。」
 
-```mermaid
-flowchart TD
-    Log["全站交易流水帳 (Transaction Logs)"] --> Group["按訂單編號分組 (groupby InvoiceNo)"]
-    Group --> Basket["構建購物籃矩陣 (Invoice-Item Matrix)"]
-    Basket --> Mining["關聯規則挖掘 (Rule Mining: A => B)"]
-    Mining --> Evaluation{"計算三大指標過濾黃金規則"}
-    Evaluation -- "Support (支持度)" --> Filter1["過濾稀有冷門組合"]
-    Evaluation -- "Confidence (置信度)" --> Filter2["過濾條件機率低之規則"]
-    Evaluation -- "Lift (提升度 > 1.0)" --> Filter3["鎖定具備正向強相依性之商品對"]
-    Filter3 --> Recommendation["結帳頁面「經常一起購買」與組合包搭售"]
-```
+![購物籃分析（Market Basket Analysis）核心挖掘流程](img/ch13_mba_workflow.png)
 
 ---
 
@@ -121,17 +141,27 @@ flowchart TD
 
 #### 1. 支持度（Support）： 規則的普遍性與出現頻率
 - 數學定義： 在所有交易訂單總數 $N$ 中，同時包含商品 $A$ 與商品 $B$ 的訂單比例：
-  $$\text{Support}(A \implies B) = P(A \cap B) = \frac{\text{Count}(A \cap B)}{N}$$
+  $$\text{Support}(A \Rightarrow B) = P(A \cap B) = \frac{\text{Count}(A \cap B)}{N}$$
 - 商業解釋： 支持度代表該商品組合在全站的「熱門程度與普及率」。若支持度太低（如 $< 0.01$），代表該組合極為罕見，即使置信度高也缺乏商業規模效益。
 
 #### 2. 置信度（Confidence）： 規則的可靠性與條件機率
 - 數學定義： 在所有包含商品 $A$ 的訂單中，同時也包含商品 $B$ 的條件機率：
-  $$\text{Confidence}(A \implies B) = P(B|A) = \frac{\text{Support}(A \cap B)}{\text{Support}(A)} = \frac{\text{Count}(A \cap B)}{\text{Count}(A)}$$
+  $$
+  \begin{aligned}
+  \text{Confidence}(A \Rightarrow B) &= P(B \mid A) \\
+  &= \frac{\text{Support}(A \cap B)}{\text{Support}(A)} = \frac{\text{Count}(A \cap B)}{\text{Count}(A)}
+  \end{aligned}
+  $$
 - 商業解釋： 置信度代表「當顧客買了 $A$，有多大機率會順手買 $B$」。這是評估加購轉換率（Cross-Sell Conversion Rate）的直接指標。
 
 #### 3. 提升度（Lift）： 規則的真實相依性與增益效果
 - 數學定義： 置信度與商品 $B$ 獨立出現機率（$\text{Support}(B)$）的比值：
-  $$\text{Lift}(A \implies B) = \frac{\text{Confidence}(A \implies B)}{\text{Support}(B)} = \frac{P(A \cap B)}{P(A) \cdot P(B)}$$
+  $$
+  \begin{aligned}
+  \text{Lift}(A \Rightarrow B) &= \frac{\text{Confidence}(A \Rightarrow B)}{\text{Support}(B)} \\
+  &= \frac{P(A \cap B)}{P(A) \cdot P(B)}
+  \end{aligned}
+  $$
 - 商業解釋： 提升度用來校正商品 $B$ 本身的熱銷程度，衡量「因為推薦了 $A$，使得購買 $B$ 的機率提升了多少倍」。
 
 ---
@@ -142,9 +172,9 @@ flowchart TD
 
 | 提升度數值範圍 | 統計相依性 | 商業實務解釋 | 行銷應對策略 |
 | :--- | :--- | :--- | :--- |
-| $\text{Lift}(A \implies B) > 1.0$ | 正相關 (Positive Correlation) | 買 A 顯著提升買 B 的機率。兩者具備強烈互補或相依關係。 | 最佳加購搭售組合！規劃結帳頁推薦、組合包 85 折（Bundle Sales）。 |
-| $\text{Lift}(A \implies B) = 1.0$ | 相互獨立 (Independence) | 買 A 與買 B 完全無關，兩者同時出現純屬偶然巧合。 | 無搭售價值，避免浪費推薦位。 |
-| $\text{Lift}(A \implies B) < 1.0$ | 負相關 (Negative Correlation) | 買 A 反而降低買 B 的機率。兩者可能是替代品或屬性互斥。 | 避開搭售，避免引起顧客不適。 |
+| $\text{Lift}(A \Rightarrow B) > 1.0$ | 正相關<br/>(Positive) | 買 A 顯著提升買 B 的機率，兩者具備強烈互補或相依關係。 | 最佳加購搭售組合！規劃結帳頁推薦、組合包 85 折（Bundle Sales）。 |
+| $\text{Lift}(A \Rightarrow B) = 1.0$ | 相互獨立<br/>(Independent) | 買 A 與買 B 完全無關，兩者同時出現純屬偶然巧合。 | 無搭售價值，避免浪費推薦位。 |
+| $\text{Lift}(A \Rightarrow B) < 1.0$ | 負相關<br/>(Negative) | 買 A 反而降低買 B 的機率，兩者可能是替代品或屬性互斥。 | 避開搭售，避免引起顧客不適。 |
 
 ---
 
@@ -175,45 +205,34 @@ flowchart TD
    - 商品 {抹布} 僅出現在訂單 3（共 1 次，$\text{Support} = 1/5 = 0.20 < 0.50$），被判定為「非頻繁項目」。
    - 根據剪枝原理，任何包含 {抹布} 的超集（例如：{抹布, 綠茶杯}、{抹布, 粉茶杯}、{抹布, 綠茶杯, 粉茶杯}）其支持度絕不可能大於 0.20！因此演算法在第一輪便將 {抹布} 直接剔除剪枝，後續完全不需要對其超集進行任何掃描與計算，大幅減少計算量！
 
-```mermaid
-flowchart TD
-    Start["開始：輸入交易 Log 購物籃矩陣"] --> C1["1. 統計所有單一商品 (1-Itemsets) 之 Support"]
-    C1 --> Filter1{"Support >= min_support?"}
-    Filter1 -- "否" --> Prune1["剪枝剔除非頻繁 1-項集"]
-    Filter1 -- "是" --> F1["保留頻繁 1-項集 L_1"]
-    F1 --> Gen2["2. 由 L_1 自連接組合生成候選 2-項集 C_2"]
-    Gen2 --> Filter2{"Support >= min_support?"}
-    Filter2 -- "否" --> Prune2["剪枝剔除非頻繁 2-項集及其超集 (Pruning)"]
-    Filter2 -- "是" --> F2["保留頻繁 2-項集 L_2"]
-    F2 --> CheckLoop{"是否能繼續生成更高的 K-項集？"}
-    CheckLoop -- "是" --> GenK["重複候選生成與剪枝過濾"]
-    CheckLoop -- "否" --> RuleGen["3. 從所有頻繁項集中計算 Confidence & Lift 生成關聯規則"]
-    RuleGen --> End["輸出最終高提升度關聯規則表"]
-```
+![Apriori 演算法迭代與先驗剪枝（Pruning）流程](img/ch13_apriori_pruning_flowchart.png)
 
-#### 搭配 Mermaid 流程圖之 4 步驟實例演算解析：
+#### 搭配流程圖之 4 步驟實例演算解析：
 
 1. 第一步：統計 1-項集並剪枝（C1 $\to$ Filter1 $\to$ L1）：
-   - 統計得：{綠茶杯: 4}, {粉茶杯: 4}, {燭台: 3}, {抹布: 1}。
-   - 因為 {抹布} 支持度 $0.20 < 0.50$，被判為非頻繁並剪枝（Prune1）。保留頻繁 1-項集 $L_1 = \{\{\text{綠茶杯}\}, \{\text{粉茶杯}\}, \{\text{燭台}\}\}$。
+   - 統計得：{綠茶杯: 4}、{粉茶杯: 4}、{燭台: 3}、{抹布: 1}。
+   - 因為 {抹布} 支持度 $0.20 < 0.50$，被判為非頻繁並剪枝（Prune1）。保留頻繁 1-項集：
+     $L_1 = \{\{\text{綠茶杯}\}, \{\text{粉茶杯}\}, \{\text{燭台}\}\}$。
 2. 第二步：生成候選 2-項集並過濾（Gen2 $\to$ Filter2 $\to$ L2）：
-   - 由 $L_1$ 兩兩組合生成候選集 $C_2 = \{\{\text{綠茶杯, 粉茶杯}\}, \{\text{綠茶杯, 燭台}\}, \{\text{粉茶杯, 燭台}\}\}$。
+   - 由 $L_1$ 兩兩組合生成候選集 $C_2$：
+     {綠茶杯, 粉茶杯}、{綠茶杯, 燭台}、{粉茶杯, 燭台}。
    - 計算支持度得：
      - {綠茶杯, 粉茶杯}：出現在訂單 1, 2, 5（共 3 次，$\text{Support} = 3/5 = 0.60 \ge 0.50$）
      - {粉茶杯, 燭台}：出現在訂單 1, 4, 5（共 3 次，$\text{Support} = 3/5 = 0.60 \ge 0.50$）
      - {綠茶杯, 燭台}：出現在訂單 1, 5（共 2 次，$\text{Support} = 2/5 = 0.40 < 0.50$，剪枝）
-   - 過濾後保留頻繁 2-項集 $L_2 = \{\{\text{綠茶杯, 粉茶杯}\}, \{\text{粉茶杯, 燭台}\}\}$。
+   - 過濾後保留頻繁 2-項集：
+     $L_2 = \{\{\text{綠茶杯, 粉茶杯}\}, \{\text{粉茶杯, 燭台}\}\}$。
 3. 第三步：生成更高 K-項集（GenK）：
    - 由 $L_2$ 組合嘗試生成 3-項集 $C_3 = \{\{\text{綠茶杯, 粉茶杯, 燭台}\}\}$。
    - 計算支持度：{綠茶杯, 粉茶杯, 燭台} 出現在訂單 1, 5（共 2 次，$\text{Support} = 2/5 = 0.40 < 0.50$），被剪枝剔除。迭代結束（CheckLoop $\to$ 否）。
 4. 第四步：計算關聯規則指標（RuleGen $\to$ End）：
    - 從 $L_2 = \{\{\text{綠茶杯, 粉茶杯}\}, \{\text{粉茶杯, 燭台}\}\}$ 計算雙向指標：
      - 商品組合 $\{\text{綠茶杯, 粉茶杯}\}$（$\text{Support} = 0.60$）：
-       - 規則 1（$\text{綠茶杯} \implies \text{粉茶杯}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.80} = 0.9375$。
-       - 規則 2（$\text{粉茶杯} \implies \text{綠茶杯}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.80} = 0.9375$。
+       - 規則 1（$\text{綠茶杯} \Rightarrow \text{粉茶杯}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.80} = 0.9375$。
+       - 規則 2（$\text{粉茶杯} \Rightarrow \text{綠茶杯}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.80} = 0.9375$。
      - 商品組合 $\{\text{粉茶杯, 燭台}\}$（$\text{Support} = 0.60$）：
-       - 規則 3（$\text{燭台} \implies \text{粉茶杯}$）：$\text{Confidence} = \frac{0.60}{0.60} = 1.00$ (100%)，$\text{Lift} = \frac{1.00}{0.80} = 1.25$（極佳黃金搭售組合！）。
-       - 規則 4（$\text{粉茶杯} \implies \text{燭台}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.60} = 1.25$（極佳黃金搭售組合！）。
+       - 規則 3（$\text{燭台} \Rightarrow \text{粉茶杯}$）：$\text{Confidence} = \frac{0.60}{0.60} = 1.00$ (100%)，$\text{Lift} = \frac{1.00}{0.80} = 1.25$（極佳黃金搭售組合！）。
+       - 規則 4（$\text{粉茶杯} \Rightarrow \text{燭台}$）：$\text{Confidence} = \frac{0.60}{0.80} = 0.75$ (75%)，$\text{Lift} = \frac{0.75}{0.60} = 1.25$（極佳黃金搭售組合！）。
 
 #### 置信度與提升度之關鍵解析（對稱性與獨立性反思）：
 
@@ -244,12 +263,12 @@ flowchart TD
 
 掃描全站交易資料庫一次，統計所有單品的總出現次數，過濾掉不符合門檻的非頻繁商品，並建立全域降序排列的「頭標表（Header Table）」：
 
-| 商品名稱 | 出現次數 | 支持度 (Support) | 門檻判定 ($\ge 0.50$) | 全域排序與頭標表 (Header Table) |
-| :--- | :--- | :--- | :--- | :--- |
-| 綠茶杯 | 4 次 | $4/5 = 0.80$ | 通過 (頻繁品) | 第 1 順位 |
-| 粉茶杯 | 4 次 | $4/5 = 0.80$ | 通過 (頻繁品) | 第 2 順位 |
-| 燭台 | 3 次 | $3/5 = 0.60$ | 通過 (頻繁品) | 第 3 順位 |
-| 抹布 | 1 次 | $1/5 = 0.20$ | 不通過 (剪枝剔除) | 剔除 |
+| 商品名稱 | 出現次數 | 支持度<br/>(Support) | 門檻判定<br/>($\ge 0.50$) | 全域排序與<br/>頭標表 |
+| :--- | :---: | :---: | :--- | :---: |
+| 綠茶杯 | 4 次 | $4/5 = 0.80$ | 通過（頻繁品） | 第 1 順位 |
+| 粉茶杯 | 4 次 | $4/5 = 0.80$ | 通過（頻繁品） | 第 2 順位 |
+| 燭台 | 3 次 | $3/5 = 0.60$ | 通過（頻繁品） | 第 3 順位 |
+| 抹布 | 1 次 | $1/5 = 0.20$ | 不通過（剪枝剔除） | 剔除 |
 
 全域排序規則：`綠茶杯 (4次) -> 粉茶杯 (4次) -> 燭台 (3次)`。
 
@@ -266,64 +285,23 @@ flowchart TD
 
 ###### 逐筆建樹動態過程（Step-by-Step FP-Tree Growth）：
 
-1. 插入訂單 1 `[綠茶杯, 粉茶杯, 燭台]`：建立第一條路徑。
+1. 步驟 1（插入訂單 1 `[綠茶杯, 粉茶杯, 燭台]`）：建立第一條主路徑。
+2. 步驟 2（插入訂單 2 `[綠茶杯, 粉茶杯]`）：共享前綴 `綠茶杯 -> 粉茶杯`，兩節點計數 $+1$。
+3. 步驟 3（插入訂單 3 `[綠茶杯]`）：剔除抹布後共享前綴 `綠茶杯`，計數 $+1$。
+4. 步驟 4（插入訂單 4 `[粉茶杯, 燭台]`）：前綴不含 `綠茶杯`，從 `Root` 開啟右側新分支。
+5. 步驟 5（插入訂單 5 `[綠茶杯, 粉茶杯, 燭台]`）：共享第一條路徑全數節點計數 $+1$，並以虛線串聯同品項之節點鏈表（Node Links）。
 
-```mermaid
-flowchart TD
-    Root["Root"] --> N1["綠茶杯: 1"]
-    N1 --> N2["粉茶杯: 1"]
-    N2 --> N3["燭台: 1"]
-```
-
-2. 插入訂單 2 `[綠茶杯, 粉茶杯]`：共享前綴 `綠茶杯 -> 粉茶杯`，計數 $+1$。
-
-```mermaid
-flowchart TD
-    Root["Root"] --> N1["綠茶杯: 2"]
-    N1 --> N2["粉茶杯: 2"]
-    N2 --> N3["燭台: 1"]
-```
-
-3. 插入訂單 3 `[綠茶杯]`：共享前綴 `綠茶杯`，計數 $+1$。
-
-```mermaid
-flowchart TD
-    Root["Root"] --> N1["綠茶杯: 3"]
-    N1 --> N2["粉茶杯: 2"]
-    N2 --> N3["燭台: 1"]
-```
-
-4. 插入訂單 4 `[粉茶杯, 燭台]`：前綴不匹配，開啟新分支。
-
-```mermaid
-flowchart TD
-    Root["Root"] --> N1["綠茶杯: 3"]
-    N1 --> N2["粉茶杯: 2"]
-    N2 --> N3["燭台: 1"]
-    Root --> N4["粉茶杯: 1"]
-    N4 --> N5["燭台: 1"]
-```
-
-5. 插入訂單 5 `[綠茶杯, 粉茶杯, 燭台]`：共享第一條路徑 `[綠茶杯 -> 粉茶杯 -> 燭台]`，計數 $+1$。
-
-```mermaid
-flowchart TD
-    Root["Root"] --> N1["綠茶杯: 4"]
-    N1 --> N2["粉茶杯: 3"]
-    N2 --> N3["燭台: 2"]
-    Root --> N4["粉茶杯: 1"]
-    N4 --> N5["燭台: 1"]
-```
+![FP-Tree 逐筆建樹動態過程（5 筆訂單實例演練）](img/ch13_fptree_growth_steps.png)
 
 ###### 頭標表（Header Table）與節點鏈表（Node Link）結構全貌：
 
 建樹完成後，頭標表中的每個項目都會維護指向樹中所有同名節點的鏈表（Node Link）：
 
-| 頭標表項目 (Header Table Item) | 全域總次數 | 節點鏈表指向 (Node Links) | 樹中節點位置說明 |
-| :--- | :--- | :--- | :--- |
-| 綠茶杯 | 4 次 | $\to$ 節點 `綠茶杯: 4` | 位於根節點第一分支 |
-| 粉茶杯 | 4 次 | $\to$ 節點 `粉茶杯: 3` $\to$ 節點 `粉茶杯: 1` | 分別位於分支一（中間層）與分支二（頂層） |
-| 燭台 | 3 次 | $\to$ 節點 `燭台: 2` $\to$ 節點 `燭台: 1` | 分別位於分支一（葉子層）與分支二（葉子層） |
+| 頭標表項目<br/>(Header Item) | 全域總次數 | 節點鏈表指向<br/>(Node Links) | 樹中節點位置說明 |
+| :--- | :---: | :--- | :--- |
+| 綠茶杯 | 4 次 | $\to$ `綠茶杯: 4` | 位於根節點第一分支 |
+| 粉茶杯 | 4 次 | $\to$ `粉茶杯: 3`<br/>$\to$ `粉茶杯: 1` | 分別位於分支一（中間層）與分支二（頂層） |
+| 燭台 | 3 次 | $\to$ `燭台: 2`<br/>$\to$ `燭台: 1` | 分別位於分支一（葉子層）與分支二（葉子層） |
 
 ##### 第三階段：條件模式基地（Conditional Pattern Base）遞迴挖掘
 
@@ -364,25 +342,25 @@ flowchart TD
 當 Step 3 遞迴挖掘完成並產出所有頻繁項集（$L_2 = \{\{\text{燭台, 粉茶杯}\}, \{\text{粉茶杯, 綠茶杯}\}\}$）及其精確支持度 Support 後，後續的關聯規則模組（如 MLxtend 的 `association_rules()`）便接手拆解所有方向性規則並計算 Confidence 與 Lift：
 
 1. 從頻繁項集 $\{\text{燭台, 粉茶杯}\}$（$\text{Support} = 0.60$）產出之規則：
-   - 規則 1（$\text{燭台} \implies \text{粉茶杯}$）：
-     - $\text{Confidence} = \frac{\text{Support}(\text{燭台, 粉茶杯})}{\text{Support}(\text{燭台})} = \frac{0.60}{0.60} = 1.00$ (100%)
-     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{粉茶杯})} = \frac{1.00}{0.80} = 1.25$（黃金搭售組合）
-   - 規則 2（$\text{粉茶杯} \implies \text{燭台}$）：
-     - $\text{Confidence} = \frac{\text{Support}(\text{粉茶杯, 燭台})}{\text{Support}(\text{粉茶杯})} = \frac{0.60}{0.80} = 0.75$ (75%)
-     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{燭台})} = \frac{0.75}{0.60} = 1.25$（黃金搭售組合）
+   - 規則 1（$\text{燭台} \Rightarrow \text{粉茶杯}$）：
+     - $\text{Confidence} = \frac{\text{Support}(\text{燭台, 粉茶杯})}{\text{Support}(\text{燭台})}$ $= \frac{0.60}{0.60} = 1.00$ (100%)
+     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{粉茶杯})}$ $= \frac{1.00}{0.80} = 1.25$（黃金搭售組合）
+   - 規則 2（$\text{粉茶杯} \Rightarrow \text{燭台}$）：
+     - $\text{Confidence} = \frac{\text{Support}(\text{粉茶杯, 燭台})}{\text{Support}(\text{粉茶杯})}$ $= \frac{0.60}{0.80} = 0.75$ (75%)
+     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{燭台})}$ $= \frac{0.75}{0.60} = 1.25$（黃金搭售組合）
 
 2. 從頻繁項集 $\{\text{粉茶杯, 綠茶杯}\}$（$\text{Support} = 0.60$）產出之規則：
-   - 規則 3（$\text{綠茶杯} \implies \text{粉茶杯}$）：
-     - $\text{Confidence} = \frac{\text{Support}(\text{綠茶杯, 粉茶杯})}{\text{Support}(\text{綠茶杯})} = \frac{0.60}{0.80} = 0.75$ (75%)
-     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{粉茶杯})} = \frac{0.75}{0.80} = 0.9375$（負相關/獨立，不建議搭售）
-   - 規則 4（$\text{粉茶杯} \implies \text{綠茶杯}$）：
-     - $\text{Confidence} = \frac{\text{Support}(\text{粉茶杯, 綠茶杯})}{\text{Support}(\text{粉茶杯})} = \frac{0.60}{0.80} = 0.75$ (75%)
-     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{綠茶杯})} = \frac{0.75}{0.80} = 0.9375$（負相關/獨立，不建議搭售）
+   - 規則 3（$\text{綠茶杯} \Rightarrow \text{粉茶杯}$）：
+     - $\text{Confidence} = \frac{\text{Support}(\text{綠茶杯, 粉茶杯})}{\text{Support}(\text{綠茶杯})}$ $= \frac{0.60}{0.80} = 0.75$ (75%)
+     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{粉茶杯})}$ $= \frac{0.75}{0.80} = 0.9375$（負相關/獨立，不建議搭售）
+   - 規則 4（$\text{粉茶杯} \Rightarrow \text{綠茶杯}$）：
+     - $\text{Confidence} = \frac{\text{Support}(\text{粉茶杯, 綠茶杯})}{\text{Support}(\text{粉茶杯})}$ $= \frac{0.60}{0.80} = 0.75$ (75%)
+     - $\text{Lift} = \frac{\text{Confidence}}{\text{Support}(\text{綠茶杯})}$ $= \frac{0.75}{0.80} = 0.9375$（負相關/獨立，不建議搭售）
 
 這清晰地揭示了 FP-Growth 負責極速提供基礎 Support 數據，而關聯規則模組據此轉化為具備商業實務價值的四條方向性推薦決策！
 
 #### 對應第三節 Python 實戰之銜接：
-正因為 FP-Growth 只需 2 次掃描且不需產生候選集，在第三節 Python 代碼中使用 MLxtend 套件的 `fpgrowth(basket_sets, min_support=0.02)` 函數時，才能在數秒內精確處理數萬筆 `Invoice-Item Matrix` 寬矩陣，快速產出頻繁項集以供後續計算關聯規則！
+正因為 FP-Growth 只需 2 次掃描且不需產生候選集，在第三節 Python 代碼中使用 MLxtend 套件的 `fpgrowth()`（設定 `min_support=0.02`）時，才能在數秒內精確處理數萬筆 `Invoice-Item Matrix` 寬矩陣，快速產出頻繁項集以供後續計算關聯規則！
 
 ---
 
@@ -406,7 +384,9 @@ df_raw = online_retail.data.original.copy()
 
 # 2. 資料清洗：
 # 剔除退貨、缺失 CustomerID 與非商品代碼
-df_clean = df_raw.dropna(subset=['CustomerID']).copy()
+df_clean = (
+    df_raw.dropna(subset=['CustomerID']).copy()
+)
 df_clean = df_clean[
     (df_clean['Quantity'] > 0) &
     (df_clean['UnitPrice'] > 0)
@@ -425,7 +405,8 @@ df_uk = df_clean[
     df_clean['Country'] == 'United Kingdom'
 ].copy()
 
-# 3. 建立二元 One-Hot 購物籃矩陣 (Invoice-Item Matrix)
+# 3. 建立二元 One-Hot 購物籃矩陣
+# (Invoice-Item Matrix)
 basket = (
     df_uk.groupby(['InvoiceNo', 'Description'])
     ['Quantity'].sum().unstack()
@@ -440,8 +421,11 @@ def encode_units(x):
 
 basket_sets = basket.applymap(encode_units)
 
-print(f"購物籃矩陣: {basket_sets.shape[0]} 筆訂單 x "
-      f"{basket_sets.shape[1]} 種商品")
+n_orders, n_items = basket_sets.shape
+print(
+    f"購物籃矩陣: {n_orders} 筆訂單 x "
+    f"{n_items} 種商品"
+)
 ```
 
 ---
@@ -453,7 +437,9 @@ print(f"購物籃矩陣: {basket_sets.shape[0]} 筆訂單 x "
 ```python
 # 運用 FP-Growth 演算法快速探勘頻繁項集
 frequent_itemsets = fpgrowth(
-    basket_sets, min_support=0.02, use_colnames=True
+    basket_sets,
+    min_support=0.02,
+    use_colnames=True
 )
 
 # 依支持度排序
@@ -464,14 +450,16 @@ frequent_itemsets = (
 )
 
 print("=== 最熱門頻繁項集 Top 10 ===")
-print(frequent_itemsets.head(10).to_string(
-    index=False
-))
+print(
+    frequent_itemsets.head(10).to_string(
+        index=False
+    )
+)
 ```
 
 #### MLxtend `fpgrowth()` 內部演化機制說明：
 
-在呼叫 `fpgrowth(basket_sets, min_support=0.02, use_colnames=True)` 函數時，`mlxtend` 在底層自動為我們完成了 FP-Growth 演算法的兩個核心階段：
+在呼叫 `fpgrowth()`（傳入 `basket_sets`、`min_support=0.02` 與 `use_colnames=True`）時，`mlxtend` 在底層自動為我們完成了 FP-Growth 演算法的兩個核心階段：
 1. 第二次資料庫掃描與記憶體建樹（Step 2: FP-Tree Construction）：
    將輸入的 0/1 寬矩陣 `basket_sets` 依頻率排序後，在 Python 記憶體中高速建構出 FP-Tree 樹狀數據結構。
 2. 條件模式基地遞迴挖掘（Step 3: Conditional Pattern Base Recursive Mining）：
@@ -486,15 +474,21 @@ print(frequent_itemsets.head(10).to_string(
 ```python
 # 從頻繁項集中生成關聯規則
 rules = association_rules(
-    frequent_itemsets, metric="lift", min_threshold=1.2
+    frequent_itemsets,
+    metric="lift",
+    min_threshold=1.2
 )
 
 # 格式化輸出欄位：將 frozenset 轉為易讀字串
-rules['antecedents_str'] = rules['antecedents'].apply(
-    lambda x: ', '.join(list(x))
+rules['antecedents_str'] = (
+    rules['antecedents'].apply(
+        lambda x: ', '.join(list(x))
+    )
 )
-rules['consequents_str'] = rules['consequents'].apply(
-    lambda x: ', '.join(list(x))
+rules['consequents_str'] = (
+    rules['consequents'].apply(
+        lambda x: ', '.join(list(x))
+    )
 )
 
 # 依提升度 (Lift) 由高到低排序
@@ -509,23 +503,27 @@ display_cols = [
     'support', 'confidence', 'lift'
 ]
 print("=== 高提升度搭售規則 Top 5 ===")
-print(rules_sorted[display_cols].head(5).to_string(
-    index=False
-))
+print(
+    rules_sorted[display_cols].head(5).to_string(
+        index=False
+    )
+)
 ```
 
 #### Online Retail 關聯規則實測黃金搭售結果表：
 
-在 Python 中執行 `association_rules()` 時，演算法會對每一個頻繁 2-項集雙向拆解出 $A \implies B$ 與 $B \implies A$ 兩條規則。由於 Lift 具有數學對稱性（$\text{Lift}(A \implies B) = \text{Lift}(B \implies A)$），任何一組頻繁 2-項集所產出的兩條雙向規則，其 Lift 數值完全相同，且都會同時通過門檻出現在結果列表中；而兩者的 Confidence 則會因 A 與 B 單品的總支持度不同而有所微調：
+在 Python 中執行 `association_rules()` 時，演算法會對每一個頻繁 2-項集雙向拆解出 $A \Rightarrow B$ 與 $B \Rightarrow A$ 兩條規則。
 
-| 前項商品 (Antecedent A) | 後項商品 (Consequent B) | 支持度 (Support) | 置信度 (Confidence) | 提升度 (Lift) | 商業解讀與加購搭售策略 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| GREEN REGENCY TEACUP AND SAUCER | PINK REGENCY TEACUP AND SAUCER | 2.50% | 80.20% | $15.80$ | 買綠茶杯顧客有 80.2% 加購粉茶杯！適合在綠茶杯商品頁推播粉茶杯。 |
-| PINK REGENCY TEACUP AND SAUCER | GREEN REGENCY TEACUP AND SAUCER | 2.50% | 80.50% | $15.80$ | 買粉茶杯顧客有 80.5% 加購綠茶杯！兩者可於商品頁進行雙向交叉推薦。 |
-| GARDENERS KNEELING PAD PINK | GARDENERS KNEELING PAD CUPCAKE | 2.10% | 72.50% | $13.50$ | 買粉色園藝跪墊顧客有 72.5% 加購蛋糕款跪墊，適合結帳頁面推播。 |
-| GARDENERS KNEELING PAD CUPCAKE | GARDENERS KNEELING PAD PINK | 2.10% | 73.10% | $13.50$ | 買蛋糕款跪墊顧客有 73.1% 加購粉色跪墊，同系列可做雙向包裝組合。 |
-| WOODEN HAPPY BIRTHDAY GARLAND | WOODEN STAR CHRISTMAS DENSITY | 2.05% | 68.40% | $9.20$ | 買生日拉旗顧客有 68.4% 加購聖誕星飾品，適合設置「派對組合包」。 |
-| WOODEN STAR CHRISTMAS DENSITY | WOODEN HAPPY BIRTHDAY GARLAND | 2.05% | 69.10% | $9.20$ | 買聖誕星飾品顧客有 69.1% 加購生日拉旗，可雙向進行節慶裝飾搭售。 |
+由於 Lift 具有數學對稱性（$\text{Lift}(A \Rightarrow B) = \text{Lift}(B \Rightarrow A)$），任何一組頻繁 2-項集所產出的兩條雙向規則，其 Lift 數值完全相同，且都會同時通過門檻出現在結果列表中；而兩者的 Confidence 則會因 A 與 B 單品的總支持度不同而有所微調：
+
+| 關聯規則<br/>(前項 A $\Rightarrow$ 後項 B) | 支持度<br/>(Support) | 置信度<br/>(Confidence) | 提升度<br/>(Lift) | 商業解讀與搭售策略 |
+| :--- | :---: | :---: | :---: | :--- |
+| GREEN REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ PINK REGENCY TEACUP AND SAUCER | 2.50% | 80.20% | $15.80$ | 買綠茶杯顧客有 80.2% 加購粉茶杯！適合於綠茶杯商品頁推播粉茶杯。 |
+| PINK REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ GREEN REGENCY TEACUP AND SAUCER | 2.50% | 80.50% | $15.80$ | 買粉茶杯顧客有 80.5% 加購綠茶杯！兩者可於商品頁雙向交叉推薦。 |
+| GARDENERS KNEELING PAD PINK<br/>$\Rightarrow$ GARDENERS KNEELING PAD CUPCAKE | 2.10% | 72.50% | $13.50$ | 買粉色園藝跪墊顧客有 72.5% 加購蛋糕款跪墊，適合結帳頁推播。 |
+| GARDENERS KNEELING PAD CUPCAKE<br/>$\Rightarrow$ GARDENERS KNEELING PAD PINK | 2.10% | 73.10% | $13.50$ | 買蛋糕款跪墊顧客有 73.1% 加購粉色跪墊，同系列可做雙向包裝組合。 |
+| WOODEN HAPPY BIRTHDAY GARLAND<br/>$\Rightarrow$ WOODEN STAR CHRISTMAS DENSITY | 2.05% | 68.40% | $9.20$ | 買生日拉旗顧客有 68.4% 加購聖誕星飾品，適合設置「派對組合包」。 |
+| WOODEN STAR CHRISTMAS DENSITY<br/>$\Rightarrow$ WOODEN HAPPY BIRTHDAY GARLAND | 2.05% | 69.10% | $9.20$ | 買聖誕星飾品顧客有 69.1% 加購生日拉旗，可雙向節慶裝飾搭售。 |
 
 ---
 
@@ -556,20 +554,21 @@ def get_frequently_bought_together(
             regex=False, case=False
         )
     ].copy()
-    
+
     if matching_rules.empty:
         return (
             f"商品 '{cart_item_description}' "
-            f"尚無推薦，"
-                f"建議採第十二章商品熱門排行推薦。")
-    
+            "尚無推薦，"
+            "建議採第十二章商品熱門排行推薦。"
+        )
+
     # 依 Lift 提升度排序並取出 Top N
     top_recommendations = (
         matching_rules
         .sort_values(by='lift', ascending=False)
         .head(top_n)
     )
-    
+
     return top_recommendations[[
         'antecedents_str', 'consequents_str',
         'confidence', 'lift'
@@ -577,7 +576,10 @@ def get_frequently_bought_together(
 
 # 實測範例：顧客將商品放進購物車時
 cart_item = "GREEN REGENCY TEACUP AND SAUCER"
-print(f"=== 商品 '{cart_item}' 經常一起購買推薦 ===")
+print(
+    f"=== 商品 '{cart_item}'\n"
+    "    經常一起購買推薦 ==="
+)
 rec_df = get_frequently_bought_together(
     cart_item, rules_sorted, top_n=3
 )
@@ -591,7 +593,7 @@ print(rec_df.to_string(index=False))
 運用關聯規則進行商業營運落地時，行銷團隊應採取三大搭售策略：
 
 1. 結帳頁面一鍵加購（One-Click Cross-Sell Widget）：
-   - 在購物車頁面下方展示：「購買此商品的顧客，有 80.2% 也一起購買了 B 商品，現在加購立減 $50$ 元！」
+   - 在購物車頁面下方展示：「購買此商品的顧客，有 80.2% 也一起購買了 B 商品，現在加購立減 50 元！」
 2. 組合包（Bundle Sales）85 折定價：
    - 針對 $\text{Lift} > 10.0$ 的超強相依商品對（如粉綠英式茶杯），推出「尊榮雙色茶杯組合包」，定價設為單買總價的 85 折，大幅提升客單價（AOV）。
 3. 倉庫實體貨架與電商分類優化（Placement & Category Tuning）：
