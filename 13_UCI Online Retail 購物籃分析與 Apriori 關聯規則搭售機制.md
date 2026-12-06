@@ -371,6 +371,8 @@ puppeteer:
 我們使用 Pandas 將 UCI Online Retail 的交易流水帳轉換為二元 One-Hot 編碼的購物籃矩陣（行代表 `InvoiceNo`，列代表 `StockCode`）：
 
 ```python
+!pip install ucimlrepo
+
 import pandas as pd
 import numpy as np
 from ucimlrepo import fetch_ucirepo
@@ -405,27 +407,42 @@ df_uk = df_clean[
     df_clean['Country'] == 'United Kingdom'
 ].copy()
 
-# 3. 建立二元 One-Hot 購物籃矩陣
-# (Invoice-Item Matrix)
-basket = (
-    df_uk.groupby(['InvoiceNo', 'Description'])
-    ['Quantity'].sum().unstack()
-    .reset_index().fillna(0)
-    .set_index('InvoiceNo')
+# df_uk上的訂單總量
+print(f"df_uk上的訂單總量: {df_uk["InvoiceNo"].nunique()}")
+# df_uk上的貨品數
+print(f"df_uk上的貨品數: {df_uk["Description"].nunique()}")
+
+# 3. 建立 Invoice-Item Matrix
+df_invoice_item = df_uk.groupby(
+    ['InvoiceNo', 'Description'],
+    as_index=False)['Quantity'].sum()
+
+# 從Long data format改為Wide data format
+basket = df_invoice_item.pivot_table(
+    index='InvoiceNo', columns='Description',
+    values='Quantity', fill_value=0
 )
 
-# 4. 將購買數量轉為 0 與 1 編碼
-# (0: 未購買, 1: 有購買)
+# 4. 將購買數量轉為 False 與 True 編碼
+# (False: 未購買, True: 有購買)
 def encode_units(x):
-    return 1 if x > 0 else 0
+    return True if x > 0 else False
 
-basket_sets = basket.applymap(encode_units)
+basket_sets = basket.map(encode_units)
 
 n_orders, n_items = basket_sets.shape
 print(
     f"購物籃矩陣: {n_orders} 筆訂單 x "
     f"{n_items} 種商品"
 )
+```
+
+#### 程式執行結果：
+
+```text
+df_uk上的訂單總量: 16579
+df_uk上的貨品數: 3839
+購物籃矩陣: 16579 筆訂單 x 3839 種商品
 ```
 
 ---
@@ -449,19 +466,27 @@ frequent_itemsets = (
     .reset_index(drop=True)
 )
 
-print("=== 最熱門頻繁項集 Top 10 ===")
-print(
-    frequent_itemsets.head(10).to_string(
-        index=False
-    )
-)
+frequent_itemsets.head()
 ```
+
+#### 程式執行結果：
+
+```text
+    support                                         itemsets
+0  0.113638  frozenset({WHITE HANGING HEART T-LIGHT HOLDER})
+1  0.087279             frozenset({JUMBO BAG RED RETROSPOT})
+2  0.085047            frozenset({REGENCY CAKESTAND 3 TIER})
+3  0.078412       frozenset({ASSORTED COLOUR BIRD ORNAMENT})
+4  0.077809                       frozenset({PARTY BUNTING})
+```
+
+> 實測統計：`fpgrowth(..., min_support=0.02)` 共挖掘出 **238 個**頻繁項集（包含 202 個頻繁 1-項集、35 個頻繁 2-項集，以及 1 個頻繁 3-項集）。
 
 #### MLxtend `fpgrowth()` 內部演化機制說明：
 
 在呼叫 `fpgrowth()`（傳入 `basket_sets`、`min_support=0.02` 與 `use_colnames=True`）時，`mlxtend` 在底層自動為我們完成了 FP-Growth 演算法的兩個核心階段：
 1. 第二次資料庫掃描與記憶體建樹（Step 2: FP-Tree Construction）：
-   將輸入的 0/1 寬矩陣 `basket_sets` 依頻率排序後，在 Python 記憶體中高速建構出 FP-Tree 樹狀數據結構。
+   將輸入的 矩陣 `basket_sets` 依頻率排序後，在 Python 記憶體中高速建構出 FP-Tree 樹狀數據結構。
 2. 條件模式基地遞迴挖掘（Step 3: Conditional Pattern Base Recursive Mining）：
    自底向上（Bottom-Up）遍歷 FP-Tree 中的所有頻繁葉子節點，遞迴抽取條件模式基地（Conditional Pattern Bases）並計算頻繁項集（Frequent Itemsets），完全無需產生龐大的中間候選集（Candidate Itemsets）。
 
@@ -502,28 +527,38 @@ display_cols = [
     'antecedents_str', 'consequents_str',
     'support', 'confidence', 'lift'
 ]
-print("=== 高提升度搭售規則 Top 5 ===")
-print(
-    rules_sorted[display_cols].head(5).to_string(
-        index=False
-    )
-)
+rules_sorted[display_cols].head()
 ```
+
+#### 程式執行結果（`rules_sorted[display_cols].head()`）：
+
+```text
+                                      antecedents_str                                                    consequents_str   support  confidence       lift
+0                     GREEN REGENCY TEACUP AND SAUCER  PINK REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER  0.020568    0.557190  24.119179
+1  PINK REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER                     GREEN REGENCY TEACUP AND SAUCER  0.020568    0.890339  24.119179
+2  GREEN REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER                      PINK REGENCY TEACUP AND SAUCER  0.020568    0.716387  24.091222
+3                      PINK REGENCY TEACUP AND SAUCER  GREEN REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER  0.020568    0.691684  24.091222
+4                     GREEN REGENCY TEACUP AND SAUCER                      PINK REGENCY TEACUP AND SAUCER  0.024368    0.660131  22.199406
+```
+
+> 實測統計：設定 `metric="lift", min_threshold=1.2` 後，共篩選出 **76 條**具正相關性的關聯規則（包含 6 條源自 3-項集 `{GREEN, PINK, ROSES REGENCY TEACUP AND SAUCER}` 的組合規則，以及 70 條源自 35 組頻繁 2-項集的雙向規則）。
 
 #### Online Retail 關聯規則實測黃金搭售結果表：
 
-在 Python 中執行 `association_rules()` 時，演算法會對每一個頻繁 2-項集雙向拆解出 $A \Rightarrow B$ 與 $B \Rightarrow A$ 兩條規則。
+在 Python 中執行 `association_rules()` 時，演算法會對每一個頻繁項集（包含 3-項集與 2-項集）雙向拆解出 $A \Rightarrow B$ 與 $B \Rightarrow A$ 等對稱規則。
 
-由於 Lift 具有數學對稱性（$\text{Lift}(A \Rightarrow B) = \text{Lift}(B \Rightarrow A)$），任何一組頻繁 2-項集所產出的兩條雙向規則，其 Lift 數值完全相同，且都會同時通過門檻出現在結果列表中；而兩者的 Confidence 則會因 A 與 B 單品的總支持度不同而有所微調：
+由於 Lift 具有數學對稱性（$\text{Lift}(A \Rightarrow B) = \text{Lift}(B \Rightarrow A)$），同一組前後項互換的雙向規則，其 Lift 數值完全相同，且都會同時通過門檻出現在結果列表中；而兩者的 Confidence 則會因前項單品或組合的總支持度不同而有所差異：
 
 | 關聯規則<br/>(前項 A $\Rightarrow$ 後項 B) | 支持度<br/>(Support) | 置信度<br/>(Confidence) | 提升度<br/>(Lift) | 商業解讀與搭售策略 |
 | :--- | :---: | :---: | :---: | :--- |
-| GREEN REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ PINK REGENCY TEACUP AND SAUCER | 2.50% | 80.20% | $15.80$ | 買綠茶杯顧客有 80.2% 加購粉茶杯！適合於綠茶杯商品頁推播粉茶杯。 |
-| PINK REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ GREEN REGENCY TEACUP AND SAUCER | 2.50% | 80.50% | $15.80$ | 買粉茶杯顧客有 80.5% 加購綠茶杯！兩者可於商品頁雙向交叉推薦。 |
-| GARDENERS KNEELING PAD PINK<br/>$\Rightarrow$ GARDENERS KNEELING PAD CUPCAKE | 2.10% | 72.50% | $13.50$ | 買粉色園藝跪墊顧客有 72.5% 加購蛋糕款跪墊，適合結帳頁推播。 |
-| GARDENERS KNEELING PAD CUPCAKE<br/>$\Rightarrow$ GARDENERS KNEELING PAD PINK | 2.10% | 73.10% | $13.50$ | 買蛋糕款跪墊顧客有 73.1% 加購粉色跪墊，同系列可做雙向包裝組合。 |
-| WOODEN HAPPY BIRTHDAY GARLAND<br/>$\Rightarrow$ WOODEN STAR CHRISTMAS DENSITY | 2.05% | 68.40% | $9.20$ | 買生日拉旗顧客有 68.4% 加購聖誕星飾品，適合設置「派對組合包」。 |
-| WOODEN STAR CHRISTMAS DENSITY<br/>$\Rightarrow$ WOODEN HAPPY BIRTHDAY GARLAND | 2.05% | 69.10% | $9.20$ | 買聖誕星飾品顧客有 69.1% 加購生日拉旗，可雙向節慶裝飾搭售。 |
+| GREEN REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ PINK REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER | 2.06% | 55.72% | $24.12$ | 買綠茶杯顧客有 55.72% 同時成套買齊粉、玫瑰茶杯，適合推出「英式三色茶杯全套禮盒」。 |
+| PINK REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ GREEN REGENCY TEACUP AND SAUCER | 2.06% | 89.03% | $24.12$ | 已放入粉與玫瑰茶杯的顧客高達 89.03% 會補齊綠茶杯！結帳頁最適合推薦最後一色成套。 |
+| GREEN REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ PINK REGENCY TEACUP AND SAUCER | 2.44% | 66.01% | $22.20$ | 買綠茶杯顧客有 66.01% 加購粉茶杯！適合於綠茶杯商品頁推播粉茶杯。 |
+| PINK REGENCY TEACUP AND SAUCER<br/>$\Rightarrow$ GREEN REGENCY TEACUP AND SAUCER | 2.44% | 81.95% | $22.20$ | 買粉茶杯顧客高達 81.95% 加購綠茶杯！兩者可於商品頁雙向交叉推薦。 |
+| GARDENERS KNEELING PAD CUP OF TEA<br/>$\Rightarrow$ GARDENERS KNEELING PAD KEEP CALM | 2.76% | 73.05% | $16.32$ | 買茶杯款園藝跪墊顧客有 73.05% 加購 Keep Calm 款跪墊，適合結帳頁推播。 |
+| GARDENERS KNEELING PAD KEEP CALM<br/>$\Rightarrow$ GARDENERS KNEELING PAD CUP OF TEA | 2.76% | 61.73% | $16.32$ | 買 Keep Calm 款跪墊顧客有 61.73% 加購茶杯款跪墊，同系列可做雙向包裝組合。 |
+| ALARM CLOCK BAKELIKE GREEN<br/>$\Rightarrow$ ALARM CLOCK BAKELIKE RED | 2.74% | 65.80% | $14.39$ | 買綠色復古鬧鐘顧客有 65.80% 加購紅色款，適合設置「雙色對錶組合包」。 |
+| ALARM CLOCK BAKELIKE RED<br/>$\Rightarrow$ ALARM CLOCK BAKELIKE GREEN | 2.74% | 59.89% | $14.39$ | 買紅色復古鬧鐘顧客有 59.89% 加購綠色款，可雙向同系列搭售。 |
 
 ---
 
@@ -586,6 +621,19 @@ rec_df = get_frequently_bought_together(
 print(rec_df.to_string(index=False))
 ```
 
+#### 程式執行結果：
+
+```text
+=== 商品 'GREEN REGENCY TEACUP AND SAUCER'
+    經常一起購買推薦 ===
+                                                  antecedents_str                                                  consequents_str  confidence      lift
+                                  GREEN REGENCY TEACUP AND SAUCER PINK REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER    0.557190 24.119179
+GREEN REGENCY TEACUP AND SAUCER, ROSES REGENCY TEACUP AND SAUCER                                    PINK REGENCY TEACUP AND SAUCER    0.716387 24.091222
+                                  GREEN REGENCY TEACUP AND SAUCER                                   PINK REGENCY TEACUP AND SAUCER    0.660131 22.199406
+```
+
+> 註：由於函數中使用 `.str.contains(cart_item_description)` 進行比對，因此前項同時包含 `GREEN REGENCY TEACUP AND SAUCER` 與 `ROSES REGENCY TEACUP AND SAUCER` 的 3-項集規則（第 2 筆，Confidence 71.64%、Lift 24.09）也會一併被檢索出來。
+
 ---
 
 ### 4.2 捆綁搭售（Bundle Sales）與行銷折扣定價策略
@@ -593,9 +641,9 @@ print(rec_df.to_string(index=False))
 運用關聯規則進行商業營運落地時，行銷團隊應採取三大搭售策略：
 
 1. 結帳頁面一鍵加購（One-Click Cross-Sell Widget）：
-   - 在購物車頁面下方展示：「購買此商品的顧客，有 80.2% 也一起購買了 B 商品，現在加購立減 50 元！」
+   - 在購物車頁面下方展示（以粉色英式古典茶杯組為例）：「購買此商品的顧客，有 81.9% 也一起購買了綠色英式古典茶杯組，現在加購立減 50 元！」（若是先將綠色茶杯組加入購物車，則有 66.0% 顧客同時加購粉色茶杯組、55.7% 顧客會同時加購粉色與玫瑰茶杯組）。
 2. 組合包（Bundle Sales）85 折定價：
-   - 針對 $\text{Lift} > 10.0$ 的超強相依商品對（如粉綠英式茶杯），推出「尊榮雙色茶杯組合包」，定價設為單買總價的 85 折，大幅提升客單價（AOV）。
+   - 針對 $\text{Lift} > 10.0$ 的超強相依商品對（如粉、綠、玫瑰英式茶杯組 $\text{Lift} = 22.20 \sim 24.12$），推出「尊榮英式茶杯組合包」，定價設為單買總價的 85 折，大幅提升客單價（AOV）。
 3. 倉庫實體貨架與電商分類優化（Placement & Category Tuning）：
    - 在物流倉庫中，將高關聯商品擺放在鄰近貨架，能顯著縮短揀貨員步行距離，降低物流履約成本。
 

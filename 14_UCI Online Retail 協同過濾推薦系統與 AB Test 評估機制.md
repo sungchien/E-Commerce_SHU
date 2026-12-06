@@ -17,6 +17,8 @@ puppeteer:
     font-size: 16pt !important;
     line-height: 1.7 !important;
     font-family: "Microsoft JhengHei", "PingFang TC", "Helvetica Neue", sans-serif;
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
   }
 
   /* 階層標題微調 */
@@ -25,24 +27,60 @@ puppeteer:
   h3 { font-size: 18pt !important; }
   h4 { font-size: 15pt !important; }
 
-  /* 表格文字放大與排版優化 */
+  /* 表格文字與排版優化（防止超過頁寬與跨頁截斷） */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    margin: 16px 0 !important;
+    page-break-inside: avoid !important;
+  }
   table, th, td {
-    font-size: 16pt !important;
-    line-height: 1.5 !important;
+    font-size: 13pt !important;
+    line-height: 1.45 !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+  th, td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 8px 6px !important;
+  }
+  th {
+    background-color: #f1f5f9 !important;
+    font-weight: bold !important;
   }
 
-  /* 程式碼區塊 */
+  /* 程式碼區塊（防止水平溢出頁面邊界） */
+  pre {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
   pre, code {
-    font-size: 16pt !important;
+    font-size: 13pt !important;
+    line-height: 1.45 !important;
     font-family: Consolas, "Courier New", monospace !important;
     white-space: pre-wrap !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
   }
 
-  /* Mermaid 流程圖節點字體放大 */
-  .mermaid text {
-    font-size: 16px !important;
+  /* 圖片自適應寬度與防跨頁截斷 */
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    margin: 14px auto !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* 數學公式防超出頁寬 */
+  .katex-display {
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    font-size: 0.92em !important;
   }
 </style>
 
@@ -60,20 +98,7 @@ puppeteer:
 
 到了第十四週，我們將邁向推薦系統的最高境界——「第三階段：一對一個人化協同過濾推薦系統（Collaborative Filtering, CF）與線上 A/B Test 實驗驗證」！
 
-```mermaid
-flowchart LR
-    subgraph W12["第十二週：熱門商品推薦 (已完成)"]
-        W12_1["產品維度特徵聚合 (StockCode)<br/>銷量 vs 營收 Pareto ABC 分級"] --> W12_2["熱門商品推薦器<br/>(解決冷啟動 Cold-Start)"]
-    end
-    subgraph W13["第十三週：關聯規則推薦 (已完成)"]
-        W13_1["購物籃矩陣 (Invoice-Item Matrix)"] --> W13_2["Apriori / FP-Growth 演算法<br/>(Frequently Bought Together)"]
-    end
-    subgraph W14["第十四週：協同過濾與 AB Test (本章節)"]
-        W14_1["顧客-商品矩陣 (User-Item Matrix)<br/>餘弦相似度 Cosine Similarity"] --> W14_2["User-Based & Item-Based CF<br/>(一對一個人化猜你喜歡)"]
-        W14_2 --> W14_3["離線指標與線上 A/B Test 驗證<br/>(CTR, CVR, AOV, 假設檢定 p-value)"]
-    end
-    W12 ==> W13 ==> W14
-```
+![模組三（第 12~14 週）學習進程：協同過濾與 A/B Test 終點站](img/ch14_module3_week14_roadmap.png)
 
 本章將帶領同學們解構 Amazon、Netflix 與 Spotify 等國際巨頭背後的核心技術，學習如何從真實交易 Log 中構建「顧客-商品矩陣（User-Item Matrix）」，運用餘弦相似度（Cosine Similarity）實現 User-Based 與 Item-Based 協同過濾；進而學習如何設計線上 A/B Test 實驗，透過 Z 檢定與 t 檢定驗證推薦系統對點擊率（CTR）、轉換率（CVR）與客單價（AOV）的真實商業提升。
 
@@ -114,15 +139,7 @@ $$\mathbf{M} = \begin{bmatrix}
    - 範例 $\text{Cell}(1, 2) = 3$：代表第 1 位顧客（第 1 行）曾累積購買了 3 件第 2 項商品「粉茶杯」（第 2 列）。
    - 範例 $\text{Cell}(1, 4) = 0$：代表第 1 位顧客未曾購買過第 4 項商品「抹布」（第 4 列）。
 
-```mermaid
-flowchart TD
-    RawLog["交易明細流水帳 (Transaction Logs)"] --> Filtering["資料過濾與降維 (Top 1000 商品 x Top 200 活躍顧客)"]
-    Filtering --> Pivot["透視表轉換 (groupby CustomerID & StockCode)"]
-    Pivot --> Matrix["建立顧客-商品矩陣 (User-Item Matrix)"]
-    Matrix --> SparseCheck{"稀疏性檢查 (Sparsity Rate > 95%?)"}
-    SparseCheck -- "是" --> FillZero["補零填補 (fillna 0) 與空間向量化"]
-    FillZero --> SimCalc["計算餘弦相似度矩陣 (Cosine Similarity)"]
-```
+![User-Item 矩陣建構、降維與稀疏性處理流程](img/ch14_user_item_matrix_pipeline.png)
 
 #### 稀疏性（Sparsity）挑戰與特徵降維策略：
 在真實大型電商中，單一顧客通常只會購買平台成千上萬商品中的極少數幾件，導致 User-Item 矩陣高達 99% 以上的元素都是 0（極度稀疏）。
@@ -136,25 +153,19 @@ flowchart TD
 
 將每位顧客的購物行為想像成高維空間中的向量 $\vec{u}$ 與 $\vec{v}$，餘弦相似度計算的是這兩個向量之間的夾角餘弦值 $\cos(\theta)$：
 
-$$\text{Cosine Similarity}(u, v) = \cos(\theta) = \frac{\vec{u} \cdot \vec{v}}{\|\vec{u}\| \|\vec{v}\|} = \frac{\sum_{i=1}^{n} u_i v_i}{\sqrt{\sum_{i=1}^{n} u_i^2} \sqrt{\sum_{i=1}^{n} v_i^2}}$$
+$$
+\begin{aligned}
+\text{Cosine Similarity}(u, v) &= \cos(\theta) = \frac{\vec{u} \cdot \vec{v}}{\|\vec{u}\| \|\vec{v}\|} \\
+&= \frac{\sum_{i=1}^{n} u_i v_i}{\sqrt{\sum_{i=1}^{n} u_i^2} \sqrt{\sum_{i=1}^{n} v_i^2}}
+\end{aligned}
+$$
 
 #### 空間向量夾角與相似性對應關係：
 - 夾角 $\theta = 0^\circ \implies \cos(0^\circ) = 1.0$：兩向量方向完全重合（夾角最小，Cosine 最大，品味完全一致！）。
 - 夾角 $\theta = 90^\circ \implies \cos(90^\circ) = 0.0$：兩向量互相垂直正交（夾角最大，Cosine 最小為 0，購買行為完全獨立無關！）。
 - 核心規律：夾角 $\theta$ 越小，$\cos(\theta)$ 數值越接近 1（相似度越高）；夾角 $\theta$ 越大，$\cos(\theta)$ 數值越小接近 0（相似度越低）。
 
-```mermaid
-flowchart TD
-    subgraph Case1["情況一：夾角 θ = 0° (完全平行)"]
-        A1["顧客 A (4, 3) 與 顧客 B (8, 6)<br/>兩向量方向 100% 重合"] --> A2["夾角 θ = 0°<br/>cos(0°) = 1.00 (極大)<br/>代表品味完全相同！"]
-    end
-    subgraph Case2["情況二：夾角 θ ≈ 53.13° (出現偏角)"]
-        B1["顧客 A (4, 3) 與 顧客 C (0, 5)<br/>向量方向出現顯著夾角"] --> B2["夾角 θ ≈ 53.13°<br/>cos(53.13°) = 0.60 (下降)<br/>代表品味相似度中等！"]
-    end
-    subgraph Case3["情況三：夾角 θ = 90° (互相垂直正交)"]
-        C1["顧客 D (5, 0) 與 顧客 C (0, 5)<br/>兩向量完全互相垂直"] --> C2["夾角 θ = 90°<br/>cos(90°) = 0.00 (極小)<br/>代表購買行為完全無關！"]
-    end
-```
+![餘弦相似度三種空間夾角與幾何意義](img/ch14_cosine_similarity_cases.png)
 
 #### 具體 3 位顧客購物向量之數值演算範例：
 
@@ -190,25 +201,14 @@ flowchart TD
 
 協同過濾主要分為兩大演算法流派：
 
-```mermaid
-flowchart TD
-    subgraph UserCF["1. 以使用者為基礎 (User-Based CF)"]
-        U1["目標顧客 u"] --> U2["尋找品味相似的前 K 位鄰居顧客 (Top K Neighbors)"]
-        U2 --> U3["找出鄰居買過、但目標顧客未買過的商品"]
-        U3 --> U4["推薦該商品給目標顧客 u"]
-    end
-    subgraph ItemCF["2. 以商品為基礎 (Item-Based CF)"]
-        I1["目標顧客近期購買的商品 i"] --> I2["尋找與商品 i 被購買模式最相似的 Top K 商品"]
-        I2 --> I3["推薦這些相似商品給目標顧客 u"]
-    end
-```
+![User-Based CF vs. Item-Based CF 核心運算流程對照](img/ch14_user_vs_item_cf_flow.png)
 
 #### User-Based CF 與 Item-Based CF 比較表：
 
-| 評估維度 | 以使用者為基礎 (User-Based CF) | 以商品為基礎 (Item-Based CF) |
+| 評估維度 | 以使用者為基礎<br/>(User-Based CF) | 以商品為基礎<br/>(Item-Based CF) |
 | :--- | :--- | :--- |
 | 核心思想 | 「物以類聚，人以群分」—— 找到跟你品味相似的人，推薦他們喜歡的東西。 | 「愛屋及烏」—— 找到跟你買過的東西相似的其他商品。 |
-| 相似度矩陣 | 計算顧客之間的相似度 ($N \times N$ 矩陣，N 為顧客數)。 | 計算商品之間的相似度 ($M \times M$ 矩陣，M 為商品數)。 |
+| 相似度矩陣 | 計算顧客之間的相似度（$N \times N$ 矩陣，$N$ 為顧客數）。 | 計算商品之間的相似度（$M \times M$ 矩陣，$M$ 為商品數）。 |
 | 運算複雜度 | 當顧客數遠大於商品數時，計算極慢且需即時更新。 | 當商品數相對穩定時，可預先在離線批次計算並快取。 |
 | 驚喜度與個人化 | 驚喜度高，容易發現意想不到的跨類別商品。 | 推薦結果較符合直覺，解釋性強（「因為你買過 X，所以推薦 Y」）。 |
 | 業界採納度 | 適用於顧客數較少、內容導向平台。 | 大型電商（如 Amazon）的標準金牌解法！ |
@@ -267,6 +267,14 @@ user_item_matrix = (
 print(f"矩陣維度：{user_item_matrix.shape[0]} 顧客 x "
       f"{user_item_matrix.shape[1]} 商品")
 ```
+
+#### 程式執行結果：
+
+```text
+矩陣維度：200 顧客 x 997 商品
+```
+
+> 實測說明：雖然我們先篩選出全站銷量前 1,000 名的商品，但其中有 3 項商品（例如單筆巨額批發爆單品項）並未出現在交易次數前 200 名的活躍顧客訂單中，因此實際建構出的 `user_item_matrix` 維度為 **200 位顧客 × 997 種商品**（該降維矩陣之稀疏度為 **86.30%**）。
 
 ---
 
@@ -340,6 +348,46 @@ res_df = recommend_user_based(
 print(res_df.to_string(index=False))
 ```
 
+#### 程式執行結果：
+
+```text
+=== 為顧客 ID: 12415.0 進行推薦 ===
+               RecommendedProduct  PredictedScore
+           WOODLAND CHARLOTTE BAG         1166.26
+      RED RETROSPOT CHARLOTTE BAG         1053.81
+5 HOOK HANGER RED MAGIC TOADSTOOL          971.34
+```
+
+> 實測說明：顧客 `12415.0` 在矩陣中最相似的前 5 位鄰居依序為 `14646.0`（餘弦相似度 `0.4771`）、`12583.0`（`0.4074`）、`12474.0`（`0.3730`）、`12682.0`（`0.3566`）與 `13418.0`（`0.2955`）；演算法加權彙總這 5 位鄰居買過但 `12415.0` 尚未購買的商品後，優先推薦 `WOODLAND CHARLOTTE BAG` 等 3 項高分商品。
+
+#### 商品預測分數（`PredictedScore`）計算原理與實測拆解：
+
+在 `recommend_user_based` 函式中，`PredictedScore` 並不是購買機率（0～1）或預估購買件數，而是**「前 $K$ 位最相似鄰居對該未購商品之『相似度加權購買總件數』」**。程式核心對應如下：
+
+$$\text{PredictedScore}(u, j) = \sum_{v \in N_K(u)} \text{sim}(u, v) \times \text{qty}(v, j)$$
+
+- $N_K(u)$：與目標顧客 $u$ 餘弦相似度最高的前 $K$ 位鄰居（`top_k_neighbors=5`，且透過 `.iloc[1:top_k_neighbors + 1]` 排除顧客本人）。
+- $\text{sim}(u, v)$：目標顧客 $u$ 與鄰居 $v$ 之間的餘弦相似度（`sim_score`，介於 $0 \sim 1$）。
+- $\text{qty}(v, j)$：鄰居 $v$ 在 `user_item_matrix` 中對商品 $j$ 的累積購買件數（`qty`），且僅納入目標顧客尚未購買過的商品（`if item not in target_bought`）。
+
+以實測榜首 `WOODLAND CHARLOTTE BAG`（`PredictedScore = 1166.26`）為例，顧客 `12415.0` 的 5 位相似鄰居加權貢獻明細如下表：
+
+| 相似鄰居<br/>(`CustomerID`) | 與 `12415.0` 之<br/>餘弦相似度 | 購買該商品件數<br/>(`qty`) | 加權貢獻<br/>(`qty × sim_score`) |
+| :--- | :---: | :---: | :---: |
+| `14646.0` | `0.477128` | `2,300` | `1097.3942` |
+| `12583.0` | `0.407390` | `50` | `20.3695` |
+| `12474.0` | `0.373025` | `130` | `48.4933` |
+| `12682.0` | `0.356628` | `0` | `0.0000` |
+| `13418.0` | `0.295508` | `0` | `0.0000` |
+| **加總 (`PredictedScore`)** | — | — | **`1166.2570` → `1166.26`** |
+
+同理，第二名 `RED RETROSPOT CHARLOTTE BAG`（$2100 \times 0.477128 + 54 \times 0.407390 + 80 \times 0.373025$）為 **`1053.81`**，第三名 `5 HOOK HANGER RED MAGIC TOADSTOOL`（$2016 \times 0.477128 + 24 \times 0.356628 + 3 \times 0.295508$）為 **`971.34`**。
+
+> 老師的提醒：`PredictedScore` 實務解讀三要點
+> 1. **僅用於同一位顧客內部的推薦排序（Ranking）**：分數越高代表相似鄰居對該商品的加權支持度越強，但不同顧客之間的鄰居買量基準不同，不可跨顧客比較絕對分數大小。
+> 2. **為何分數會高達上千分（批發大戶效應）**：`user_item_matrix` 直接以累積購買件數（`Quantity`）為矩陣元素，且本範例未除以相似度總和做正規化，因此當鄰居中出現大宗批發商（如 `14646.0` 單品採購逾 2,000 件）時，加權總分便會達到數百至上千。
+> 3. **正式線上系統之進階調校**：若希望避免單一大型批發鄰居主導榜單，實務上常將矩陣數值改為**二元 0/1（有無購買）**或**對數縮放 $\log(1 + \text{Quantity})$**，並除以鄰居相似度總和 $\sum \text{sim}(u, v)$ 進行正規化。
+
 ---
 
 ### 2.3 Item-Based 協同過濾推薦器實作
@@ -386,6 +434,18 @@ rec_df = recommend_item_based(
 print(rec_df.to_string(index=False))
 ```
 
+#### 程式執行結果：
+
+```text
+=== 與 'WHITE HANGING HEART T-LIGHT HOLDER' 最相似之推薦 ===
+                  SimilarProduct  CosineSimilarity
+RED HANGING HEART T-LIGHT HOLDER            0.8268
+             WASHROOM METAL SIGN            0.8201
+          LAUNDRY 15C METAL SIGN            0.8161
+```
+
+> 商業洞見：與全站銷量王 `WHITE HANGING HEART T-LIGHT HOLDER` 購買模式最相似的為同系列紅色款 `RED HANGING HEART T-LIGHT HOLDER`（餘弦相似度高達 `0.8268`），與第十三章購物籃關聯規則的實測結論相互印證；其次則是同樣常見於居家擺飾採購清單的鐵藝標牌系列（`WASHROOM METAL SIGN` `0.8201`、`LAUNDRY 15C METAL SIGN` `0.8161`）。
+
 ---
 
 ## 第三節：推薦系統評估機制：離線評估與線上 A/B Test 實驗設計
@@ -399,12 +459,12 @@ print(rec_df.to_string(index=False))
 
 1. 準確率（Precision@K）：
    - 數學算式：
-     $$\text{Precision@K} = \frac{|\text{Top-K 推薦商品清單} \cap \text{顧客測試集實際購買商品}|}{K}$$
+     $$\text{Precision@K} = \frac{|\text{Top-K 推薦清單} \cap \text{測試集實際購買}|}{K}$$
    - 商業解讀：「推薦給顧客的 $K$ 個商品中，有多少比例是顧客真正會買的？」 衡量推薦清單的「質」與「不浪費推薦版位」的精準程度。
 
 2. 召回率（Recall@K）：
    - 數學算式：
-     $$\text{Recall@K} = \frac{|\text{Top-K 推薦商品清單} \cap \text{顧客測試集實際購買商品}|}{|\text{顧客測試集實際購買的所有商品總數}|}$$
+     $$\text{Recall@K} = \frac{|\text{Top-K 推薦清單} \cap \text{測試集實際購買}|}{|\text{測試集實際購買總數}|}$$
    - 商業解讀：「顧客測試集實際購買的所有商品中，推薦系統成功抓到了多少比例？」 衡量推薦系統對顧客潛在興趣的「涵蓋率與捕捉完備度」。
 
 3. 調和平均值（F1-Score@K）：
@@ -416,11 +476,21 @@ print(rec_df.to_string(index=False))
 
 假設我們設定推薦清單長度 $K = 5$（即為每位顧客推薦 Top 5 個商品）：
 - 測試集實際行為（Ground Truth）：顧客小明在測試集中實際購買了 4 個商品：
-  $$\text{GroundTruth} = \{\text{綠茶杯}, \text{粉茶杯}, \text{燭台}, \text{抹布}\} \quad (|\text{GroundTruth}| = 4)$$
+  $$
+  \begin{aligned}
+  \text{GroundTruth} &= \{\text{綠茶杯}, \text{粉茶杯}, \text{燭台}, \text{抹布}\} \\
+  |\text{GroundTruth}| &= 4
+  \end{aligned}
+  $$
 - 推薦系統預測結果：模型為小明生成的前 5 個推薦商品清單為：
-  $$\text{Top-5 Recommendation} = \{\text{綠茶杯}, \text{粉茶杯}, \text{保溫瓶}, \text{馬克杯}, \text{餐巾紙}\} \quad (K = 5)$$
+  $$
+  \begin{aligned}
+  \text{Top-5 Rec} &= \{\text{綠茶杯}, \text{粉茶杯}, \text{保溫瓶}, \text{馬克杯}, \text{餐巾紙}\} \\
+  K &= 5
+  \end{aligned}
+  $$
 - 命中商品集合（Intersection）：
-  $$\text{Top-5 Rec} \cap \text{GroundTruth} = \{\text{綠茶杯}, \text{粉茶杯}\} \quad (\text{成功命中 2 個商品})$$
+  $$\text{Top-5 Rec} \cap \text{GroundTruth} = \{\text{綠茶杯}, \text{粉茶杯}\} \quad (\text{命中 2 個})$$
 
 代入算式計算各項指標：
 1. 計算 Precision@5：
@@ -436,10 +506,10 @@ print(rec_df.to_string(index=False))
 
 在推薦系統設計中，Precision@K 與 Recall@K 存在著天然的權衡關係（Trade-off）：
 
-| K 值設定 (Top-K 清單長度) | Precision@K 變化傾向 | Recall@K 變化傾向 | 電商實務應用場景與版位策略 |
-| :--- | :--- | :--- | :--- |
-| 小 K 值 (如 K = 3) | 通常較高 | 通常較低 | 適用於手機 App 首頁彈窗、簡訊推播（版位昂貴極受限，追求精準打擊、不干擾顧客）。 |
-| 大 K 值 (如 K = 20) | 通常較低 | 通常較高 | 適用於「猜你喜歡」無限下滑頁面、EDM 採購電子報（版位空間充裕，追求高涵蓋率與探索多樣性）。 |
+| K 值設定<br/>(清單長度) | Precision@K<br/>變化傾向 | Recall@K<br/>變化傾向 | 電商實務應用場景與版位策略 |
+| :--- | :---: | :---: | :--- |
+| 小 K 值<br/>(如 K = 3) | 通常較高 | 通常較低 | 適用於手機 App 首頁彈窗、簡訊推播（版位昂貴極受限，追求精準打擊、不干擾顧客）。 |
+| 大 K 值<br/>(如 K = 20) | 通常較低 | 通常較高 | 適用於「猜你喜歡」無限下滑頁面、EDM 採購電子報（版位空間充裕，追求高涵蓋率與探索多樣性）。 |
 
 #### 其他常見離線評估指標延伸：
 - 命中率（Hit Rate@K）：在評估的顧客中，至少命中 1 個推薦商品的顧客數佔總顧客數之比例（衡量冷啟動與保底推薦效果）。
@@ -451,17 +521,7 @@ print(rec_df.to_string(index=False))
 
 離線指標高並不等於商業營收必然增加！評估推薦系統商業價值的終極金標準是 線上 A/B Test（Online A/B Testing）。
 
-```mermaid
-flowchart TD
-    UserTraffic["全站即時進站流量 (Incoming Traffic)"] --> Splitter{"哈希分流器 (Hash Bucket Splitter)"}
-    Splitter -- "50% 流量 (對照組 A)" --> Control["對照組 A (Baseline):<br/>第 12 週全局熱門排行榜推薦"]
-    Splitter -- "50% 流量 (實驗組 B)" --> Treatment["實驗組 B (Treatment):<br/>第 14 週協同過濾個體化推薦 (CF)"]
-    Control --> MetricA["紀錄對照組 CTR, CVR, AOV"]
-    Treatment --> MetricB["紀錄實驗組 CTR, CVR, AOV"]
-    MetricA & MetricB --> HypothesisTest{"執行統計假設檢定 (Z-Test / t-Test)"}
-    HypothesisTest -- "p-value >= 0.05 (不顯著)" --> Iterate["優化模型特徵並重新迭代實驗"]
-    HypothesisTest -- "p-value < 0.05 (顯著勝出)" --> Rollout["全量上線實驗組 B 個人化推薦系統"]
-```
+![線上 A/B Test 實驗架構、隨機分流與統計假設檢定流程](img/ch14_ab_test_architecture.png)
 
 ---
 
@@ -486,14 +546,7 @@ flowchart TD
 
 在實際電商系統中，單一推薦演算法無法覆蓋 100% 的場景。頂級電商架構採用「多階層保底降級架構（Multi-Tier Fallback Cascade Architecture）」：
 
-```mermaid
-flowchart TD
-    Req["顧客請求推薦列表"] --> Tier1{"是否有足夠歷史行為？(舊客)"}
-    Tier1 -- "是" --> CF["第一線：協同過濾個人化推薦 (Collaborative Filtering)<br/>展示『猜你喜歡 / 專屬個人化推薦』"]
-    Tier1 -- "否 (新客 Cold-Start)" --> Tier2{"購物車內是否有商品？"}
-    Tier2 -- "是" --> MBA["第二線：購物籃關聯規則推薦 (Market Basket Analysis)<br/>展示『經常一起購買 / 購物車加購』"]
-    Tier2 -- "否" --> Pop["第三線保底：熱門商品推薦 (Popularity Recommender)<br/>展示『全站銷量 Top 6 流量密碼』"]
-```
+![電商全站多階層保底推薦架構](img/ch14_multi_tier_fallback_cascade.png)
 
 ---
 
@@ -501,7 +554,7 @@ flowchart TD
 
 請同學們分成 4 人小組，討論並設計一套方案：
 
-1. 推薦清單設計： 針對第十週分出的 Cluster 0（Champions 核心頂級 VIP），你會選擇使用 User-Based CF 還是 Item-Based CF 來為他們生成「尊榮 VIP 專屬推薦列表」？為什麼？
+1. 推薦清單設計： 針對第十週分出的 Cluster 1（Champions 核心頂級 VIP，716 人），你會選擇使用 User-Based CF 還是 Item-Based CF 來為他們生成「尊榮 VIP 專屬推薦列表」？為什麼？
 2. A/B Test 實驗指標選擇： 如果要在 VIP 專屬區進行 A/B Test，你會挑選「點擊率（CTR）」還是「人均消費金額（Revenue per User）」作為主要 KPI？
 3. 風險控管： 如果實驗組 B 的個人化推薦導致部分 VIP 抱怨推薦內容太過重複，行銷團隊該如何調校模型（如加入多樣性 Diversity 與驚喜度 Serendipity 懲罰因子）？
 
@@ -514,7 +567,7 @@ flowchart TD
 
 ### 本章學習進展總結（Week 14 Progress）
 
-1. 協同過濾核心理論達成： 掌握 User-Item 矩陣建立、稀疏性降維（Top 1000 商品 x Top 200 顧客）與餘弦相似度（Cosine Similarity）幾何計算。
+1. 協同過濾核心理論達成： 掌握 User-Item 矩陣建立、稀疏性降維（篩選 Top 1000 商品與 Top 200 顧客，實測建構 `200 x 997` 矩陣）與餘弦相似度（Cosine Similarity）幾何計算。
 2. User-CF 與 Item-CF 雙流派實作： 實作 User-Based 與 Item-Based 協同過濾推薦器，理解 Amazon 模式的離線計算優勢。
 3. 線上 A/B Test 與假設檢定： 掌握流量對稱切割、CTR/CVR/AOV 核心指標，以及 Z 檢定與 $p\text{-value} < 0.05$ 的統計驗證邏輯。
 4. 全站多階層保底推薦架構： 整合「協同過濾 $\to$ 關聯規則 $\to$ 熱門保底」，構建高可用性的個人化推薦機制。
