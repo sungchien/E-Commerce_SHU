@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>十六組順序亂數分派系統</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .title-group h1 {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .subtitle {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-pill.online {
+      background: var(--success-soft);
+      border-color: #bbf7d0;
+      color: #15803d;
+    }
+
+    .status-pill.online .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+    }
+
+    .status-pill.offline {
+      background: var(--warn-soft);
+      border-color: #fde68a;
+      color: #b45309;
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--warn);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 9px 16px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: #115e59;
+      transform: translateY(-1px);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #15803d;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--surface-muted);
+      border-color: #94a3b8;
+    }
+
+    .btn-danger-outline {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: #fca5a5;
+    }
+
+    .btn-lock.locked {
+      background: var(--warn-soft);
+      color: #b45309;
+      border-color: #fcd34d;
+    }
+
+    /* Meta bar */
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .meta-items strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    /* 4x4 Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 1024px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .slot-card {
+      position: relative;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    }
+
+    .slot-card.empty {
+      background: var(--surface-muted);
+      border-style: dashed;
+      border-color: var(--border-strong);
+    }
+
+    .slot-card.filled {
+      border-color: #bfdbfe;
+      box-shadow: var(--shadow-md);
+    }
+
+    .slot-card.rolling {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .slot-card.just-drawn {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), var(--shadow-md);
+      animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0.6; }
+      65% { transform: scale(1.025); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .rank-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #e2e8f0;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slot-card.filled .rank-num {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .slot-card.rank-top .rank-num {
+      background: #1e40af;
+    }
+
+    .group-code-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slot-card.empty .group-code-pill {
+      visibility: hidden;
+    }
+
+    .slot-main {
+      margin-top: 12px;
+      font-size: 1.38rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: 0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .slot-card.empty .slot-main {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    /* Remaining pool bar */
+    .pool-section {
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .pool-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pool-chip {
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      transition: all 0.2s ease;
+    }
+
+    .pool-chip.assigned {
+      background: var(--success-soft);
+      border-color: #bbf7d0;
+      color: #15803d;
+      text-decoration: line-through;
+      opacity: 0.7;
+    }
+
+    /* JSON preview drawer */
+    .json-section {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .json-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .json-header h3 {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .json-body {
+      display: none;
+      padding: 14px 18px;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+
+    .json-body.open {
+      display: block;
+    }
+
+    .json-body pre {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      max-height: 320px;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #fff;
+      background: #0f172a;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      z-index: 1000;
+      max-width: 420px;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success {
+      background: #15803d;
+    }
+
+    .toast.error {
+      background: #b91c1c;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 900;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h2 {
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+    }
+
+    @media (max-width: 560px) {
+      .modal-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field-row label {
+      width: 42px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .field-row input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .field-row input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="title-group">
+        <h1>
+          十六組順序亂數分派系統
+          <span class="title-badge">16 GROUPS</span>
+        </h1>
+        <p class="subtitle">採用無偏差 Fisher-Yates 演算法與瀏覽器加密亂數（Web Crypto API）進行公平抽籤，並輸出至 <code>report.json</code></p>
+      </div>
+      <div id="serverStatus" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="serverStatusText">偵測儲存模式中...</span>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="抽籤操作控制列">
+      <div class="btn-group">
+        <button id="btnDrawAll" class="btn-primary" type="button">
+          🎲 一鍵全部亂數分派
+        </button>
+        <button id="btnDrawNext" class="btn-accent" type="button">
+          ▶ 逐組抽出下一組
+        </button>
+        <button id="btnReset" class="btn-danger-outline" type="button">
+          ↺ 重置順序
+        </button>
+      </div>
+
+      <div class="btn-group">
+        <button id="btnLock" class="btn-outline btn-lock" type="button" title="鎖定目前結果以防誤觸重新抽籤">
+          🔓 未鎖定
+        </button>
+        <button id="btnEditGroups" class="btn-outline" type="button">
+          ✎ 編輯組別名稱
+        </button>
+        <button id="btnSaveJson" class="btn-success" type="button" disabled>
+          💾 儲存至 report.json
+        </button>
+      </div>
+    </section>
+
+    <div class="meta-bar">
+      <div class="meta-items">
+        <span>已分派：<strong id="metaCount">0 / 16</strong> 組</span>
+        <span>產生時間：<strong id="metaTime">尚未抽籤</strong></span>
+        <span>儲存狀態：<strong id="metaSaveState">尚未儲存</strong></span>
+      </div>
+      <div class="meta-items">
+        <button id="btnDownloadCopy" class="btn-outline" type="button" style="padding: 5px 11px; font-size: 0.82rem;" disabled>
+          ⬇ 下載 report.json
+        </button>
+        <button id="btnCopyJson" class="btn-outline" type="button" style="padding: 5px 11px; font-size: 0.82rem;" disabled>
+          📋 複製 JSON
+        </button>
+      </div>
+    </div>
+
+    <main id="orderGrid" class="grid" aria-label="十六組分派結果"></main>
+
+    <section class="pool-section" aria-label="待抽籤組別名單">
+      <div class="pool-header">
+        <span>各組抽籤狀態（共 16 組）</span>
+        <span id="poolRemainText">尚未抽出：16 組</span>
+      </div>
+      <div id="poolChips" class="pool-chips"></div>
+    </section>
+
+    <section class="json-section">
+      <div id="jsonToggle" class="json-header">
+        <h3>📄 report.json 預覽</h3>
+        <span id="jsonToggleLabel" style="font-size: 0.82rem; color: var(--text-secondary);">展開檢視 ▼</span>
+      </div>
+      <div id="jsonBody" class="json-body">
+        <pre id="jsonPreview">{}</pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- Edit Groups Modal -->
+  <div id="editModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="editModalTitle">編輯十六組名稱</h2>
+        <button id="btnCloseModal" class="btn-outline" type="button" style="padding: 5px 10px;">✕</button>
+      </div>
+      <div id="editModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btnRestoreDefaultGroups" class="btn-danger-outline" type="button">恢復預設（第 01 ~ 16 組）</button>
+        <div class="btn-group">
+          <button id="btnCancelModal" class="btn-outline" type="button">取消</button>
+          <button id="btnApplyGroups" class="btn-primary" type="button">套用名稱</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const TOTAL_GROUPS = 16;
+    const STORAGE_KEY_GROUPS = 'shu_16groups_names_v1';
+
+    function createDefaultGroups() {
+      return Array.from({ length: TOTAL_GROUPS }, (_, i) => {
+        const id = i + 1;
+        const code = String(id).padStart(2, '0');
+        return {
+          group_id: id,
+          group_code: code,
+          group_name: `第 ${code} 組`
+        };
+      });
+    }
+
+    function loadSavedGroupNames() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_GROUPS);
+        if (!raw) return createDefaultGroups();
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === TOTAL_GROUPS) {
+          return parsed.map((item, i) => ({
+            group_id: i + 1,
+            group_code: String(i + 1).padStart(2, '0'),
+            group_name: String(item.group_name || `第 ${String(i + 1).padStart(2, '0')} 組`).trim()
+          }));
+        }
+      } catch (_) {}
+      return createDefaultGroups();
+    }
+
+    const state = {
+      groups: loadSavedGroupNames(),
+      assigned: Array(TOTAL_GROUPS).fill(null),
+      generatedAt: null,
+      serverMode: false,
+      isAnimating: false,
+      locked: false,
+      lastDrawnRank: null,
+      fileHandle: null,
+      savedAtText: '尚未儲存'
+    };
+
+    // DOM elements
+    const elGrid = document.getElementById('orderGrid');
+    const elPoolChips = document.getElementById('poolChips');
+    const elPoolRemainText = document.getElementById('poolRemainText');
+    const elMetaCount = document.getElementById('metaCount');
+    const elMetaTime = document.getElementById('metaTime');
+    const elMetaSaveState = document.getElementById('metaSaveState');
+    const elJsonPreview = document.getElementById('jsonPreview');
+    const elJsonToggle = document.getElementById('jsonToggle');
+    const elJsonBody = document.getElementById('jsonBody');
+    const elJsonToggleLabel = document.getElementById('jsonToggleLabel');
+    const elServerStatus = document.getElementById('serverStatus');
+    const elServerStatusText = document.getElementById('serverStatusText');
+    const elToast = document.getElementById('toast');
+
+    const btnDrawAll = document.getElementById('btnDrawAll');
+    const btnDrawNext = document.getElementById('btnDrawNext');
+    const btnReset = document.getElementById('btnReset');
+    const btnLock = document.getElementById('btnLock');
+    const btnEditGroups = document.getElementById('btnEditGroups');
+    const btnSaveJson = document.getElementById('btnSaveJson');
+    const btnDownloadCopy = document.getElementById('btnDownloadCopy');
+    const btnCopyJson = document.getElementById('btnCopyJson');
+
+    const editModalBackdrop = document.getElementById('editModalBackdrop');
+    const editModalBody = document.getElementById('editModalBody');
+    const btnCloseModal = document.getElementById('btnCloseModal');
+    const btnCancelModal = document.getElementById('btnCancelModal');
+    const btnApplyGroups = document.getElementById('btnApplyGroups');
+    const btnRestoreDefaultGroups = document.getElementById('btnRestoreDefaultGroups');
+
+    let toastTimer = null;
+    function showToast(message, type = 'default') {
+      elToast.textContent = message;
+      elToast.className = `toast show ${type !== 'default' ? type : ''}`.trim();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        elToast.classList.remove('show');
+      }, 3200);
+    }
+
+    function getLocalIsoString(date = new Date()) {
+      const pad = (n) => String(n).padStart(2, '0');
+      const offsetMin = -date.getTimezoneOffset();
+      const sign = offsetMin >= 0 ? '+' : '-';
+      const absMin = Math.abs(offsetMin);
+      const offH = pad(Math.floor(absMin / 60));
+      const offM = pad(absMin % 60);
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${offH}:${offM}`;
+    }
+
+    function formatDisplayTime(isoString) {
+      if (!isoString) return '尚未抽籤';
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return isoString;
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // Unbiased cryptographic random integer in [0, max)
+    function cryptoRandomInt(max) {
+      if (max <= 1) return 0;
+      const limit = Math.floor(0x100000000 / max) * max;
+      const buf = new Uint32Array(1);
+      let val;
+      do {
+        window.crypto.getRandomValues(buf);
+        val = buf[0];
+      } while (val >= limit);
+      return val % max;
+    }
+
+    function fisherYatesShuffle(items) {
+      const arr = items.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = cryptoRandomInt(i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function getAssignedCount() {
+      return state.assigned.filter(Boolean).length;
+    }
+
+    function buildReportPayload() {
+      const order = state.assigned
+        .map((item, idx) => item ? ({
+          rank: idx + 1,
+          group_id: item.group_id,
+          group_code: item.group_code,
+          group_name: item.group_name
+        }) : null)
+        .filter(Boolean);
+
+      return {
+        title: '十六組順序亂數分派結果',
+        generated_at: state.generatedAt || getLocalIsoString(),
+        algorithm: 'Fisher-Yates (Web Crypto API)',
+        total_groups: TOTAL_GROUPS,
+        assigned_count: order.length,
+        completed: order.length === TOTAL_GROUPS,
+        order
+      };
+    }
+
+    function render() {
+      const assignedCount = getAssignedCount();
+      const assignedIds = new Set(state.assigned.filter(Boolean).map((g) => g.group_id));
+
+      // Grid
+      elGrid.innerHTML = '';
+      for (let i = 0; i < TOTAL_GROUPS; i++) {
+        const rank = i + 1;
+        const item = state.assigned[i];
+        const card = document.createElement('article');
+        card.className = 'slot-card';
+        card.dataset.rank = String(rank);
+
+        if (item) {
+          card.classList.add('filled');
+          if (rank <= 3) card.classList.add('rank-top');
+          if (state.lastDrawnRank === rank) card.classList.add('just-drawn');
+        } else {
+          card.classList.add('empty');
+        }
+
+        const rankPadded = String(rank).padStart(2, '0');
+        card.innerHTML = `
+          <div class="slot-top">
+            <div class="rank-badge">
+              <span class="rank-num">${rankPadded}</span>
+              <span>第 ${rank} 順位</span>
+            </div>
+            <span class="group-code-pill">${item ? `組別 #${item.group_code}` : ''}</span>
+          </div>
+          <div class="slot-main" title="${item ? escapeHtml(item.group_name) : '等待抽籤'}">
+            ${item ? escapeHtml(item.group_name) : '尚未分派'}
+          </div>
+        `;
+        elGrid.appendChild(card);
+      }
+
+      // Pool chips
+      elPoolChips.innerHTML = '';
+      state.groups.forEach((g) => {
+        const chip = document.createElement('span');
+        chip.className = `pool-chip ${assignedIds.has(g.group_id) ? 'assigned' : ''}`.trim();
+        chip.textContent = g.group_name;
+        elPoolChips.appendChild(chip);
+      });
+      elPoolRemainText.textContent = `尚未抽出：${TOTAL_GROUPS - assignedCount} 組`;
+
+      // Meta
+      elMetaCount.textContent = `${assignedCount} / ${TOTAL_GROUPS}`;
+      elMetaTime.textContent = formatDisplayTime(state.generatedAt);
+      elMetaSaveState.textContent = state.savedAtText;
+
+      // JSON preview
+      const payload = buildReportPayload();
+      elJsonPreview.textContent = JSON.stringify(payload, null, 2);
+
+      // Buttons
+      const hasAny = assignedCount > 0;
+      const isFull = assignedCount === TOTAL_GROUPS;
+      btnDrawAll.disabled = state.isAnimating || state.locked;
+      btnDrawNext.disabled = state.isAnimating || state.locked || isFull;
+      btnReset.disabled = state.isAnimating || state.locked || !hasAny;
+      btnEditGroups.disabled = state.isAnimating || state.locked;
+      btnSaveJson.disabled = state.isAnimating || !hasAny;
+      btnDownloadCopy.disabled = state.isAnimating || !hasAny;
+      btnCopyJson.disabled = state.isAnimating || !hasAny;
+
+      btnLock.classList.toggle('locked', state.locked);
+      btnLock.textContent = state.locked ? '🔒 已鎖定結果' : '🔓 未鎖定';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function checkServerAndLoad() {
+      if (window.location.protocol === 'file:') {
+        setServerMode(false);
+        render();
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Not available');
+        const info = await res.json();
+        setServerMode(true, info.report_path);
+
+        // Load existing report.json if present
+        const reportRes = await fetch('/api/report', { cache: 'no-store' });
+        if (reportRes.ok) {
+          const data = await reportRes.json();
+          if (data && Array.isArray(data.order) && data.order.length > 0) {
+            state.assigned = Array(TOTAL_GROUPS).fill(null);
+            data.order.forEach((entry) => {
+              const idx = Number(entry.rank) - 1;
+              if (idx >= 0 && idx < TOTAL_GROUPS) {
+                state.assigned[idx] = {
+                  group_id: entry.group_id,
+                  group_code: entry.group_code || String(entry.group_id).padStart(2, '0'),
+                  group_name: entry.group_name
+                };
+              }
+            });
+            state.generatedAt = data.generated_at || null;
+            state.savedAtText = '已載入既有 report.json';
+            showToast('已自動載入既有的 report.json 分派結果');
+          }
+        }
+      } catch (_) {
+        setServerMode(false);
+      }
+      render();
+    }
+
+    function setServerMode(online, reportPath = '') {
+      state.serverMode = online;
+      elServerStatus.classList.remove('online', 'offline');
+      if (online) {
+        elServerStatus.classList.add('online');
+        elServerStatusText.textContent = '本機伺服器已連線 · 自動寫入 report.json';
+        elServerStatus.title = reportPath ? `儲存路徑：${reportPath}` : '';
+      } else {
+        elServerStatus.classList.add('offline');
+        elServerStatusText.textContent = '離線網頁模式 · 手動儲存 / 下載 report.json';
+      }
+    }
+
+    async function saveReport({ silent = false, forcePicker = false } = {}) {
+      if (getAssignedCount() === 0) return;
+      const payload = buildReportPayload();
+      const jsonText = JSON.stringify(payload, null, 2);
+
+      if (state.serverMode && !forcePicker) {
+        try {
+          const res = await fetch('/api/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: jsonText
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          state.savedAtText = `已寫入 report.json（${formatDisplayTime(getLocalIsoString())}）`;
+          render();
+          if (!silent) {
+            showToast(`已成功儲存至 ${data.file || 'report.json'}`, 'success');
+          }
+          return true;
+        } catch (err) {
+          state.savedAtText = '伺服器寫入失敗，改以下載備份';
+          render();
+          showToast('寫入伺服器失敗，將改為瀏覽器下載 report.json', 'error');
+        }
+      }
+
+      // Standalone mode: File System Access API if available, otherwise Blob download
+      if (window.showSaveFilePicker) {
+        try {
+          if (!state.fileHandle || forcePicker) {
+            state.fileHandle = await window.showSaveFilePicker({
+              suggestedName: 'report.json',
+              types: [{
+                description: 'JSON 檔案',
+                accept: { 'application/json': ['.json'] }
+              }]
+            });
+          }
+          const writable = await state.fileHandle.createWritable();
+          await writable.write(jsonText);
+          await writable.close();
+          state.savedAtText = `已儲存至本機 report.json（${formatDisplayTime(getLocalIsoString())}）`;
+          render();
+          if (!silent) showToast('已成功儲存至 report.json', 'success');
+          return true;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return false;
+          // Fall through to Blob download
+        }
+      }
+
+      downloadBlob(jsonText, 'report.json');
+      state.savedAtText = `已下載 report.json（${formatDisplayTime(getLocalIsoString())}）`;
+      render();
+      if (!silent) showToast('已下載 report.json', 'success');
+      return true;
+    }
+
+    function downloadBlob(text, filename) {
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    async function drawAll() {
+      if (state.isAnimating || state.locked) return;
+      state.isAnimating = true;
+      state.lastDrawnRank = null;
+      render();
+
+      const finalOrder = fisherYatesShuffle(state.groups);
+
+      // Quick rolling visual feedback (~520ms)
+      const ticks = 8;
+      for (let t = 0; t < ticks; t++) {
+        const preview = fisherYatesShuffle(state.groups);
+        const cards = elGrid.querySelectorAll('.slot-card');
+        cards.forEach((card, idx) => {
+          card.classList.remove('empty');
+          card.classList.add('rolling');
+          const mainEl = card.querySelector('.slot-main');
+          const pillEl = card.querySelector('.group-code-pill');
+          if (mainEl) mainEl.textContent = preview[idx].group_name;
+          if (pillEl) {
+            pillEl.textContent = `組別 #${preview[idx].group_code}`;
+            pillEl.style.visibility = 'visible';
+          }
+        });
+        await new Promise((r) => setTimeout(r, 65));
+      }
+
+      state.assigned = finalOrder.map((g) => ({ ...g }));
+      state.generatedAt = getLocalIsoString();
+      state.isAnimating = false;
+      state.savedAtText = state.serverMode ? '儲存中...' : '尚未儲存（請點擊儲存至 report.json）';
+      render();
+
+      if (state.serverMode) {
+        await saveReport({ silent: false });
+      } else {
+        showToast('已完成 16 組亂數分派！請點擊「儲存至 report.json」匯出結果', 'success');
+      }
+    }
+
+    async function drawNext() {
+      if (state.isAnimating || state.locked) return;
+      const nextIndex = state.assigned.findIndex((item) => item === null);
+      if (nextIndex === -1) return;
+
+      const assignedIds = new Set(state.assigned.filter(Boolean).map((g) => g.group_id));
+      const remaining = state.groups.filter((g) => !assignedIds.has(g.group_id));
+      if (remaining.length === 0) return;
+
+      state.isAnimating = true;
+      render();
+
+      // Quick single-slot roll animation
+      const card = elGrid.querySelector(`.slot-card[data-rank="${nextIndex + 1}"]`);
+      if (card && remaining.length > 1) {
+        card.classList.remove('empty');
+        card.classList.add('rolling');
+        const mainEl = card.querySelector('.slot-main');
+        for (let t = 0; t < 7; t++) {
+          const pick = remaining[cryptoRandomInt(remaining.length)];
+          if (mainEl) mainEl.textContent = pick.group_name;
+          await new Promise((r) => setTimeout(r, 55));
+        }
+      }
+
+      const chosen = remaining[cryptoRandomInt(remaining.length)];
+      state.assigned[nextIndex] = { ...chosen };
+      state.generatedAt = getLocalIsoString();
+      state.lastDrawnRank = nextIndex + 1;
+      state.isAnimating = false;
+      state.savedAtText = state.serverMode ? '儲存中...' : '尚未儲存';
+      render();
+
+      if (state.serverMode) {
+        await saveReport({ silent: true });
+      }
+
+      if (getAssignedCount() === TOTAL_GROUPS) {
+        showToast(
+          state.serverMode
+            ? `第 16 順位：${chosen.group_name}！全部完成並已自動寫入 report.json`
+            : `第 16 順位：${chosen.group_name}！全部完成，請點擊「儲存至 report.json」`,
+          'success'
+        );
+      } else {
+        showToast(`第 ${nextIndex + 1} 順位抽出：${chosen.group_name}`);
+      }
+    }
+
+    function resetDraw() {
+      if (state.isAnimating || state.locked || getAssignedCount() === 0) return;
+      if (!confirm('確定要清空目前的抽籤順序嗎？（既有已儲存的 report.json 不會被清空，直到重新抽籤或儲存）')) {
+        return;
+      }
+      state.assigned = Array(TOTAL_GROUPS).fill(null);
+      state.generatedAt = null;
+      state.lastDrawnRank = null;
+      state.savedAtText = '尚未儲存';
+      render();
+      showToast('已重置抽籤畫面');
+    }
+
+    function openEditModal() {
+      editModalBody.innerHTML = '';
+      state.groups.forEach((g) => {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.innerHTML = `
+          <label for="group-input-${g.group_id}">#${g.group_code}</label>
+          <input id="group-input-${g.group_id}" type="text" maxlength="40" value="${escapeHtml(g.group_name)}" />
+        `;
+        editModalBody.appendChild(row);
+      });
+      editModalBackdrop.classList.add('open');
+    }
+
+    function closeEditModal() {
+      editModalBackdrop.classList.remove('open');
+    }
+
+    async function applyGroupNames() {
+      const updated = state.groups.map((g) => {
+        const input = document.getElementById(`group-input-${g.group_id}`);
+        const name = input ? input.value.trim() : '';
+        return {
+          ...g,
+          group_name: name || `第 ${g.group_code} 組`
+        };
+      });
+      state.groups = updated;
+      try {
+        localStorage.setItem(STORAGE_KEY_GROUPS, JSON.stringify(updated));
+      } catch (_) {}
+
+      // Sync names inside currently assigned slots as well
+      const byId = new Map(updated.map((g) => [g.group_id, g]));
+      state.assigned = state.assigned.map((slot) => (slot ? { ...byId.get(slot.group_id) } : null));
+      closeEditModal();
+      render();
+
+      if (state.serverMode && getAssignedCount() > 0) {
+        await saveReport({ silent: true });
+        showToast('已更新組別名稱並同步至 report.json', 'success');
+      } else {
+        showToast('已更新組別名稱', 'success');
+      }
+    }
+
+    function restoreDefaultGroups() {
+      const defaults = createDefaultGroups();
+      defaults.forEach((g) => {
+        const input = document.getElementById(`group-input-${g.group_id}`);
+        if (input) input.value = g.group_name;
+      });
+    }
+
+    // Event bindings
+    btnDrawAll.addEventListener('click', drawAll);
+    btnDrawNext.addEventListener('click', drawNext);
+    btnReset.addEventListener('click', resetDraw);
+    btnLock.addEventListener('click', () => {
+      state.locked = !state.locked;
+      render();
+      showToast(state.locked ? '已鎖定抽籤結果，防止誤觸重抽' : '已解除鎖定');
+    });
+    btnEditGroups.addEventListener('click', openEditModal);
+    btnSaveJson.addEventListener('click', () => saveReport({ silent: false }));
+    btnDownloadCopy.addEventListener('click', () => {
+      if (getAssignedCount() === 0) return;
+      downloadBlob(JSON.stringify(buildReportPayload(), null, 2), 'report.json');
+      showToast('已下載 report.json 副本', 'success');
+    });
+    btnCopyJson.addEventListener('click', async () => {
+      if (getAssignedCount() === 0) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(buildReportPayload(), null, 2));
+        showToast('已複製 JSON 內容至剪貼簿', 'success');
+      } catch (_) {
+        showToast('無法存取剪貼簿，請展開下方預覽手動複製', 'error');
+      }
+    });
+
+    elJsonToggle.addEventListener('click', () => {
+      const isOpen = elJsonBody.classList.toggle('open');
+      elJsonToggleLabel.textContent = isOpen ? '收合預覽 ▲' : '展開檢視 ▼';
+    });
+
+    btnCloseModal.addEventListener('click', closeEditModal);
+    btnCancelModal.addEventListener('click', closeEditModal);
+    btnApplyGroups.addEventListener('click', applyGroupNames);
+    btnRestoreDefaultGroups.addEventListener('click', restoreDefaultGroups);
+    editModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === editModalBackdrop) closeEditModal();
+    });
+
+    // Init
+    checkServerAndLoad();
+  </script>
+</body>
+</html>
